@@ -15,6 +15,7 @@ import { ChallengePage } from './challenge/ChallengePage'
 import { CardAlbum } from './cards/CardAlbum'
 import { BossHallPage } from './boss/BossHallPage'
 import { CompanionRoomPage } from './companion/CompanionRoomPage'
+import { Season2WelcomeModal } from './Season2WelcomeModal'
 import { listPending } from './rewards/rewards-service'
 import { lsGet, lsSet } from './data/storage'
 import { startSync } from './sync/engine'
@@ -53,6 +54,7 @@ export function App() {
   const t = useT()
   const [view, setView] = useState<View>('home')
   const [showOnboard, setShowOnboard] = useState(() => !lsGet('fzp.onboarded'))
+  const [showS2Welcome, setShowS2Welcome] = useState(() => !lsGet('fzp.s2WelcomeSeen'))
   // 勋章页初始 tab：首页收集进度卡片点击时设为 'dex' 再跳过去
   const [badgeTab, setBadgeTab] = useState<DexTab>('badges')
   // 待确认兑换数量：挂载及每次切视图刷新（驱动设置导航红点）
@@ -66,6 +68,9 @@ export function App() {
     <div className="fq-app">
       {showOnboard && (
         <Onboarding onDone={() => { lsSet('fzp.onboarded', '1'); setShowOnboard(false) }} />
+      )}
+      {!showOnboard && showS2Welcome && (
+        <Season2WelcomeModal onDone={() => { lsSet('fzp.s2WelcomeSeen', '1'); setShowS2Welcome(false) }} />
       )}
       <nav className="fq-nav">
         {NAV.map((n) => (

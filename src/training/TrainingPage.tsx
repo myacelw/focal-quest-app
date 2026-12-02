@@ -34,6 +34,7 @@ import { getBossSnapshot, type BossSnapshot } from '../boss/boss-service'
 import { grantCompanionXp, readEquip, resolveActiveCompanionId, type GrantXpResult } from '../companion/companion-service'
 import { XP_ON_CHECKIN, xpProgress } from '../companion/companion-math'
 import { CompanionAvatar } from '../companion/CompanionAvatar'
+import { recordQuestSignal } from '../quests/quest-engine'
 
 const TRANSITION_MS = 900
 const VOSK_MODEL_URL = asset('/models/vosk-model-small-cn-0.22.tar.gz')
@@ -106,6 +107,8 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
   const targetShownAtRef = useRef(0)
   const sumReactionRef = useRef(0)
   const reactionCountRef = useRef(0)
+  const maxComboRef = useRef(0)
+  const effectiveSkinIdRef = useRef('plain')
   const pausedRef = useRef(false)
   // beginSession 是普通函数，闭包里的 voskStatus 可能是旧值，用 ref 读当下真值
   const voskStatusRef = useRef<'idle' | 'loading' | 'ready' | 'failed'>('idle')
@@ -158,6 +161,10 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
     if (session.phase !== 'finished' || savedRef.current) return
     savedRef.current = true
     playSfx('finish')
+    recordQuestSignal(roundDateRef.current, {
+      maxCombo: maxComboRef.current,
+      skinUsed: effectiveSkinIdRef.current,
+    })
     void saveSession({
       date: roundDateRef.current,
       startedAtMs: Date.now() - session.elapsedSec * 1000,
@@ -202,7 +209,11 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
     }
     playSfx(s.isEgg && right ? 'egg' : right ? 'correct' : 'wrong')
     seqRef.current += 1
-    if (right && s.correctStreak + 1 >= 3) setComboFx({ n: s.correctStreak + 1, key: seqRef.current })
+    if (right) {
+      const nextStreak = s.correctStreak + 1
+      if (nextStreak > maxComboRef.current) maxComboRef.current = nextStreak
+      if (nextStreak >= 3) setComboFx({ n: nextStreak, key: seqRef.current })
+    }
     setLastAnswer({ dir, correct: right, seq: seqRef.current })
     setSession(answer(s, dir))
     // 彩蛋答对触发捕获：触发瞬间抽定并落库，正式揭晓在结算页开箱区。
@@ -342,6 +353,10 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
             auraId: eq.aura,
           })
           compCrowned = xpRes.justCrowned
+          if (compCrowned) {
+            const extra = await syncBadges(Date.now())
+            if (extra.length > 0) setNewBadges((prev) => [...prev, ...extra])
+          }
         }
       }
     }
@@ -378,6 +393,7 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
     targetShownAtRef.current = 0
     sumReactionRef.current = 0
     reactionCountRef.current = 0
+    maxComboRef.current = 0
     setCheckin(null)
     setNewBadges([])
     setNewSkins([])
@@ -532,6 +548,7 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
   // 生效皮肤：选中的若未解锁（如手改存储）则回退朴素；加载中(null)信任存储值避免闪烁
   const effectiveSkinId =
     totalPoints === null || isSkinUnlocked(skinId, totalPoints) ? skinId : 'plain'
+  effectiveSkinIdRef.current = effectiveSkinId
   const CurrentSkin = getSkin(effectiveSkinId)
 
   if (session.phase === 'preparing') {

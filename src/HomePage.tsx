@@ -12,6 +12,7 @@ import { ChallengeCard } from './challenge/ChallengeCard'
 import { BossCard } from './boss/BossCard'
 import { getActiveCompanion, type ActiveCompanionState } from './companion/companion-service'
 import { CompanionAvatar } from './companion/CompanionAvatar'
+import { QuestBoardCard } from './quests/QuestBoardCard'
 
 /** 卡册入口卡的两个合计数（跨全部卡套） */
 const cardOwned = (p: SetProgress[]): number => p.reduce((s, x) => s + x.owned, 0)
@@ -29,7 +30,7 @@ export function HomePage({ onStart, onOpenDex, onOpenRewards, onOpenCards, onOpe
   const [companion, setCompanion] = useState<ActiveCompanionState | null>(null)
   const [skinSel, setSkinSel] = useState(() => getSkinId())
 
-  useEffect(() => {
+  function refreshHome() {
     const today = toDateStr(new Date())
     // 传时长：首页要显示准确的当天门槛（"练了 12/30"）
     getHomeStats(today, readDurationSec()).then(setStats)
@@ -38,6 +39,10 @@ export function HomePage({ onStart, onOpenDex, onOpenRewards, onOpenCards, onOpe
     void getAvailablePoints().then(setAvailable)
     void getRepairStatus(today).then(setRepair)
     void getActiveCompanion(today).then(setCompanion)
+  }
+
+  useEffect(() => {
+    refreshHome()
   }, [])
 
   const tp = stats?.totalPoints ?? 0
@@ -177,6 +182,9 @@ export function HomePage({ onStart, onOpenDex, onOpenRewards, onOpenCards, onOpe
 
         {/* 每周 Boss 讨伐战 */}
         <BossCard onOpen={onOpenBoss} />
+
+        {/* 每日轻任务板 + 周宝箱 */}
+        <QuestBoardCard onRewardChanged={refreshHome} />
 
         {/* 当前训练搭档问候卡 */}
         {companion && (

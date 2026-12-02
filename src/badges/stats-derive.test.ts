@@ -13,6 +13,7 @@ describe('deriveStats', () => {
   it('empty → all zero', () => {
     expect(deriveStats([], [])).toEqual({
       maxStreak: 0, totalSessions: 0, totalSec: 0, maxCpm: 0, maxAccuracy: 0, totalCorrect: 0,
+      bossDefeats: 0, bossStreak: 0, crownedCompanions: 0, questChests: 0,
     })
   })
 

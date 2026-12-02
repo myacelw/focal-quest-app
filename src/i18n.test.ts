@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { hasKey } from './i18n'
 import { MONSTER_DEFS } from './dex/monster-defs'
+import { BADGES_S2 } from './badges/badge-defs'
 
 /** 云同步卡片用到的全部文案键 */
 const SYNC_KEYS = [
@@ -283,6 +284,25 @@ describe('云同步与隐私政策文案', () => {
       'comp.item.aura_stardust', 'comp.item.aura_frost', 'comp.item.aura_rainbow', 'comp.item.aura_flame',
       'comp.item.room_candy', 'comp.item.room_starlight', 'comp.item.room_treehouse',
       'comp.item.room_coral', 'comp.item.room_christmas',
+    ]
+    for (const k of keys) {
+      expect(hasKey('zh', k), `zh 缺 ${k}`).toBe(true)
+      expect(hasKey('en', k), `en 缺 ${k}`).toBe(true)
+    }
+  })
+
+  it('每日轻任务、勋章第二季与圣诞欢迎贺卡文案在 zh 与 en 都成对存在', () => {
+    const keys = [
+      'quest.title', 'quest.done', 'quest.todo', 'quest.claimStar', 'quest.claimedToast',
+      'quest.openChestBtn', 'quest.chestOpenedToast', 'quest.chestDone', 'quest.chestHint',
+      'quest.item.checkin', 'quest.item.accuracy', 'quest.item.combo',
+      'quest.item.reaction', 'quest.item.skin', 'quest.item.challenge',
+      'badges.s1', 'badges.s2',
+      'badges.s2cat.endurance', 'badges.s2cat.boss', 'badges.s2cat.companion', 'badges.s2cat.quest',
+      'unit.boss', 'unit.week', 'unit.companion', 'unit.chest',
+      's2welcome.title', 's2welcome.sub',
+      's2welcome.f1', 's2welcome.f2', 's2welcome.f3', 's2welcome.f4', 's2welcome.f5', 's2welcome.cta',
+      ...BADGES_S2.map((b) => `badge.${b.id}`),
     ]
     for (const k of keys) {
       expect(hasKey('zh', k), `zh 缺 ${k}`).toBe(true)

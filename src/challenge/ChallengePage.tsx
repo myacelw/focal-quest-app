@@ -17,6 +17,7 @@ import {
 } from './challenge-session'
 import { readBest, writeBestIfHigher } from './challenge-storage'
 import { readPxPerMm } from '../calibration/px-per-mm'
+import { recordQuestSignal } from '../quests/quest-engine'
 
 /** 计时步长：训练页那套「1 秒粒度」在这里不够——挑战要在 ms 级判超时 */
 const TICK_MS = 100
@@ -139,6 +140,7 @@ export function ChallengePage({ onBack }: { onBack: () => void }) {
     if (!state || state.phase !== 'finished' || savedRef.current) return
     savedRef.current = true
     const r = writeBestIfHigher(state.score)
+    recordQuestSignal(toDateStr(new Date()), { challengeDone: true })
     setRecord(r)
     setBest(r.best)
     playSfx(r.isNewRecord ? 'badge' : 'finish')

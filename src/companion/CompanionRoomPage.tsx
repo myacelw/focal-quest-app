@@ -5,6 +5,7 @@ import { baseIdOf, getMonsterDef, isShinyId, MONSTER_DEFS } from '../dex/monster
 import { MonsterImage } from '../dex/MonsterImage'
 import { getAvailablePoints } from '../rewards/rewards-service'
 import { playSfx } from '../training/sfx'
+import { syncBadges } from '../badges/badge-service'
 import { useT } from '../i18n'
 import { COMPANION_ITEMS, type CompanionEquip, type ItemSlot } from './companion-defs'
 import { MAX_LEVEL, SNACK_COST, XP_ON_SNACK, isCrownedXp, xpProgress } from './companion-math'
@@ -83,6 +84,7 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void }) {
     const res = await feedDailySnack(state.monsterId, toDateStr(new Date()))
     if (res.ok) {
       playSfx(res.xp.justCrowned ? 'shiny' : res.xp.justLeveledUp ? 'badge' : 'egg')
+      if (res.xp.justCrowned) void syncBadges(Date.now())
       setMsg(res.xp.justCrowned ? t('comp.crownedToast') : t('comp.fedToast', { xp: XP_ON_SNACK }))
       await refresh()
     }

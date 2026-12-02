@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest'
 import { evaluate } from './evaluate'
 import type { BadgeStats } from './stats-derive'
 
-const ZERO: BadgeStats = { maxStreak: 0, totalSessions: 0, totalSec: 0, maxCpm: 0, maxAccuracy: 0, totalCorrect: 0 }
+const ZERO: BadgeStats = {
+  maxStreak: 0, totalSessions: 0, totalSec: 0, maxCpm: 0, maxAccuracy: 0, totalCorrect: 0,
+  bossDefeats: 0, bossStreak: 0, crownedCompanions: 0, questChests: 0,
+}
 
 describe('evaluate', () => {
   it('zero stats → nothing achieved', () => {
