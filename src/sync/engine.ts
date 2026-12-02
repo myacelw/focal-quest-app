@@ -95,11 +95,19 @@ const TABLE_OF: Record<SyncKind, string> = {
   redemption: 'redemptions',
   exam: 'exams',
   card: 'cards',
+  boss: 'bossWeeks',
+  companion: 'companions',
+  companion_item: 'companionItems',
+  quest: 'questClaims',
+  wish: 'wishes',
 }
 
-/** 本地主键：checkin 是 date，其余（badge/monster 的字符串 id、自增表的数字 id）都是 id */
+/** 本地主键：checkin 是 date，boss 是 weekKey，companion 是 monsterId，其余都是 id */
 function localKeyOf(kind: SyncKind, row: AnyRow): string | number {
-  return (kind === 'checkin' ? row.date : row.id) as string | number
+  if (kind === 'checkin') return row.date as string
+  if (kind === 'boss') return row.weekKey as string
+  if (kind === 'companion') return row.monsterId as string
+  return row.id as string | number
 }
 
 /** 找本地对应行：KEYED 表按主键，自增表按 uuid 索引 */

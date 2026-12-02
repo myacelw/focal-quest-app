@@ -1,5 +1,5 @@
 import { db, type RewardRow, type RedemptionRow, type CheckinRow } from '../data/db'
-import { availablePoints, monthRepairCount, canRepair, findRepairTarget, REPAIR_COST, REPAIR_MONTHLY_MAX, type RepairEligibility } from './ledger'
+import { availablePoints, overspend, sumQuestBonusPoints, monthRepairCount, canRepair, findRepairTarget, REPAIR_COST, REPAIR_MONTHLY_MAX, type RepairEligibility } from './ledger'
 import { toDateStr, addDays, monthOf } from '../data/date-utils'
 import { pushRewards, pushRedemptions, pushCheckin } from '../data/api'
 import { dayFellShort } from '../training/goal'
@@ -45,10 +45,25 @@ export async function deactivateReward(id: number): Promise<void> {
   if (row) pushRewards([row])
 }
 
-/** 可用积分 = 累计 − 未取消消耗 */
+/** 周宝箱等额外奖励分 */
+export async function getTotalBonusPoints(): Promise<number> {
+  return sumQuestBonusPoints(await db.questClaims.toArray())
+}
+
+/** 可用积分 = 累计 + 额外奖励 − 未取消消耗 */
 export async function getAvailablePoints(): Promise<number> {
-  const [total, reds] = await Promise.all([latestTotalPoints(), db.redemptions.toArray()])
-  return availablePoints(total, reds)
+  const [total, reds, claims] = await Promise.all([
+    latestTotalPoints(), db.redemptions.toArray(), db.questClaims.toArray(),
+  ])
+  return availablePoints(total, reds, sumQuestBonusPoints(claims))
+}
+
+/** 超支分数（含周宝箱额外奖励分） */
+export async function getOverspend(): Promise<number> {
+  const [total, reds, claims] = await Promise.all([
+    latestTotalPoints(), db.redemptions.toArray(), db.questClaims.toArray(),
+  ])
+  return overspend(total, reds, sumQuestBonusPoints(claims))
 }
 
 export async function listRedemptions(): Promise<RedemptionRow[]> {

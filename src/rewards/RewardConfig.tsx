@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { RewardRow, RedemptionRow } from '../data/db'
-import { listRewards, addReward, deactivateReward, listPending, fulfillRedemption, cancelRedemption, listRedemptions } from './rewards-service'
-import { overspend } from './ledger'
-import { db } from '../data/db'
+import { listRewards, addReward, deactivateReward, listPending, fulfillRedemption, cancelRedemption, getOverspend } from './rewards-service'
 import { useT } from '../i18n'
 
 export function RewardConfig() {
@@ -17,8 +15,7 @@ export function RewardConfig() {
     setRewards(await listRewards())
     setPending(await listPending())
     // 多设备并发兑换会让消耗超过累计积分，availablePoints 会把它夹到 0、家长看不见
-    const last = await db.checkins.orderBy('date').last()
-    setOver(overspend(last ? last.totalPoints : 0, await listRedemptions()))
+    setOver(await getOverspend())
   }
   useEffect(() => { void refresh() }, [])
 

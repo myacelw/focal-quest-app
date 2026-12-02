@@ -6,8 +6,11 @@ function rec(over: Record<string, unknown> = {}) {
 }
 
 describe('KINDS', () => {
-  it('覆盖全部 8 类业务记录（与 Dexie 八张业务表一一对应）', () => {
-    expect([...KINDS].sort()).toEqual(['badge', 'card', 'checkin', 'exam', 'monster', 'redemption', 'reward', 'session'])
+  it('覆盖全部 13 类业务记录（与 Dexie 十三张业务表一一对应）', () => {
+    expect([...KINDS].sort()).toEqual([
+      'badge', 'boss', 'card', 'checkin', 'companion', 'companion_item',
+      'exam', 'monster', 'quest', 'redemption', 'reward', 'session', 'wish',
+    ])
   })
 })
 

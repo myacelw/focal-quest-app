@@ -15,11 +15,19 @@ function collectSettings(): Record<string, string> {
 }
 
 async function readTables(): Promise<BackupTables> {
-  const [sessions, checkins, badges, monsters, rewards, redemptions, exams] = await Promise.all([
+  const [
+    sessions, checkins, badges, monsters, rewards, redemptions, exams,
+    cards, bossWeeks, companions, companionItems, questClaims, wishes,
+  ] = await Promise.all([
     db.sessions.toArray(), db.checkins.toArray(), db.badges.toArray(),
     db.monsters.toArray(), db.rewards.toArray(), db.redemptions.toArray(), db.exams.toArray(),
+    db.cards.toArray(), db.bossWeeks.toArray(), db.companions.toArray(),
+    db.companionItems.toArray(), db.questClaims.toArray(), db.wishes.toArray(),
   ])
-  return { sessions, checkins, badges, monsters, rewards, redemptions, exams }
+  return {
+    sessions, checkins, badges, monsters, rewards, redemptions, exams,
+    cards, bossWeeks, companions, companionItems, questClaims, wishes,
+  }
 }
 
 /** 导出：组装 → Blob 下载 → 记录备份时间（iPad Safari 会存入"文件"App） */
@@ -45,21 +53,36 @@ export async function parseBackupFile(f: File): Promise<BackupFile | null> {
   }
 }
 
-/** 覆盖恢复：清空 7 表 → 整体写回 → settings 写回（仅 fzp.* 键，防夹带） */
+/** 覆盖恢复：清空全部业务表 → 整体写回 → settings 写回（仅 fzp.* 键，防夹带） */
 export async function restoreBackup(file: BackupFile): Promise<void> {
-  await db.transaction('rw', [db.sessions, db.checkins, db.badges, db.monsters, db.rewards, db.redemptions, db.exams], async () => {
-    await Promise.all([
-      db.sessions.clear(), db.checkins.clear(), db.badges.clear(),
-      db.monsters.clear(), db.rewards.clear(), db.redemptions.clear(), db.exams.clear(),
-    ])
-    await db.sessions.bulkPut(file.tables.sessions)
-    await db.checkins.bulkPut(file.tables.checkins)
-    await db.badges.bulkPut(file.tables.badges)
-    await db.monsters.bulkPut(file.tables.monsters)
-    await db.rewards.bulkPut(file.tables.rewards)
-    await db.redemptions.bulkPut(file.tables.redemptions)
-    await db.exams.bulkPut(file.tables.exams)
-  })
+  await db.transaction(
+    'rw',
+    [
+      db.sessions, db.checkins, db.badges, db.monsters, db.rewards, db.redemptions, db.exams,
+      db.cards, db.bossWeeks, db.companions, db.companionItems, db.questClaims, db.wishes,
+    ],
+    async () => {
+      await Promise.all([
+        db.sessions.clear(), db.checkins.clear(), db.badges.clear(),
+        db.monsters.clear(), db.rewards.clear(), db.redemptions.clear(), db.exams.clear(),
+        db.cards.clear(), db.bossWeeks.clear(), db.companions.clear(),
+        db.companionItems.clear(), db.questClaims.clear(), db.wishes.clear(),
+      ])
+      await db.sessions.bulkPut(file.tables.sessions)
+      await db.checkins.bulkPut(file.tables.checkins)
+      await db.badges.bulkPut(file.tables.badges)
+      await db.monsters.bulkPut(file.tables.monsters)
+      await db.rewards.bulkPut(file.tables.rewards)
+      await db.redemptions.bulkPut(file.tables.redemptions)
+      await db.exams.bulkPut(file.tables.exams)
+      if (file.tables.cards?.length) await db.cards.bulkPut(file.tables.cards)
+      if (file.tables.bossWeeks?.length) await db.bossWeeks.bulkPut(file.tables.bossWeeks)
+      if (file.tables.companions?.length) await db.companions.bulkPut(file.tables.companions)
+      if (file.tables.companionItems?.length) await db.companionItems.bulkPut(file.tables.companionItems)
+      if (file.tables.questClaims?.length) await db.questClaims.bulkPut(file.tables.questClaims)
+      if (file.tables.wishes?.length) await db.wishes.bulkPut(file.tables.wishes)
+    },
+  )
   for (const [k, v] of Object.entries(file.settings)) {
     if (k.startsWith('fzp.')) lsSet(k, v)
   }

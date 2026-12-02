@@ -144,9 +144,9 @@ describe('v6 → v7 加 cards 空表', () => {
     ])
     legacy.close()
 
-    const up = new FocalQuestDB(name) // 打开即触发 v6→v7
+    const up = new FocalQuestDB(name) // 打开即触发 v6→v8
     await up.open()
-    expect(up.verno).toBe(7)
+    expect(up.verno).toBe(8)
     expect(up.tables.map((t) => t.name)).toContain('cards')
     expect(await up.cards.count()).toBe(0)
     // 纯加表：既有行的业务字段与同步字段都不该被动过
@@ -157,14 +157,47 @@ describe('v6 → v7 加 cards 空表', () => {
   })
 })
 
+const V7_SCHEMA = {
+  ...V6_SCHEMA,
+  cards: 'id, uuid',
+}
+
+describe('v7 → v8 加第二季 5 张空表', () => {
+  it('既有数据一行不丢，5 张新表存在且为空', async () => {
+    const name = 'focalquest-mig-v7'
+    const legacy = new Dexie(name)
+    legacy.version(7).stores(V7_SCHEMA)
+    await legacy.open()
+    await legacy.table('cards').bulkAdd([
+      { id: 'pony-1', obtainedAt: 222, uuid: 'card:default:pony-1', updatedAt: 222, profileId: 'default' },
+    ])
+    legacy.close()
+
+    const up = new FocalQuestDB(name)
+    await up.open()
+    expect(up.verno).toBe(8)
+    for (const t of ['bossWeeks', 'companions', 'companionItems', 'questClaims', 'wishes']) {
+      expect(up.tables.map((x) => x.name)).toContain(t)
+    }
+    expect(await up.bossWeeks.count()).toBe(0)
+    expect(await up.companions.count()).toBe(0)
+    expect(await up.companionItems.count()).toBe(0)
+    expect(await up.questClaims.count()).toBe(0)
+    expect(await up.wishes.count()).toBe(0)
+    expect((await up.cards.get('pony-1'))?.obtainedAt).toBe(222)
+    up.close()
+  })
+})
+
 describe('全新安装', () => {
-  it('没有历史数据时直接建到 v7，10 张表齐全且全空（Dexie 不跑 upgrade）', async () => {
-    const fresh = new FocalQuestDB('focalquest-fresh-v7')
+  it('没有历史数据时直接建到 v8，15 张表齐全且全空（Dexie 不跑 upgrade）', async () => {
+    const fresh = new FocalQuestDB('focalquest-fresh-v8')
     await fresh.open()
-    expect(fresh.verno).toBe(7)
-    expect(fresh.tables.length).toBe(10)
+    expect(fresh.verno).toBe(8)
+    expect(fresh.tables.length).toBe(15)
     expect(await fresh.sessions.count()).toBe(0)
     expect(await fresh.cards.count()).toBe(0)
+    expect(await fresh.bossWeeks.count()).toBe(0)
     expect(await fresh.outbox.count()).toBe(0)
     fresh.close()
   })

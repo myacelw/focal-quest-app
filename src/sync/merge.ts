@@ -17,6 +17,8 @@ const EARLIEST_FIELD: Partial<Record<SyncKind, string>> = {
   badge: 'unlockedAt',
   monster: 'capturedAt',
   card: 'obtainedAt',
+  companion_item: 'obtainedAt',
+  quest: 'claimedAt',
 }
 
 function num(v: unknown): number | null {
@@ -50,6 +52,31 @@ export function mergeRecord(
     return remoteT < localT ? { op: 'put' } : { op: 'skip' }
   }
 
-  // session / checkin / reward / redemption / exam：LWW。相等保留本地（确定且省写盘）
+  // 周 Boss：已击败胜过未击败；均已击败取最早 defeatedAt；均未击败走 LWW
+  if (kind === 'boss') {
+    const remoteDef = num(remote.payload.defeatedAt)
+    const localDef = num(local.defeatedAt)
+    if (remoteDef !== null && localDef === null) return { op: 'put' }
+    if (localDef !== null && remoteDef === null) return { op: 'skip' }
+    if (remoteDef !== null && localDef !== null) {
+      return remoteDef < localDef ? { op: 'put' } : { op: 'skip' }
+    }
+    return remote.updatedAt > localAt ? { op: 'put' } : { op: 'skip' }
+  }
+
+  // 搭档养成：xp 只增不减（取较大值），相等时比较最早 crownedAt，最后回落 LWW
+  if (kind === 'companion') {
+    const remoteXp = num(remote.payload.xp) ?? 0
+    const localXp = num(local.xp) ?? 0
+    if (remoteXp > localXp) return { op: 'put' }
+    if (remoteXp < localXp) return { op: 'skip' }
+    const remoteCrowned = num(remote.payload.crownedAt)
+    const localCrowned = num(local.crownedAt)
+    if (remoteCrowned !== null && (localCrowned === null || remoteCrowned < localCrowned)) return { op: 'put' }
+    if (localCrowned !== null && (remoteCrowned === null || localCrowned < remoteCrowned)) return { op: 'skip' }
+    return remote.updatedAt > localAt ? { op: 'put' } : { op: 'skip' }
+  }
+
+  // session / checkin / reward / redemption / exam / wish：LWW。相等保留本地（确定且省写盘）
   return remote.updatedAt > localAt ? { op: 'put' } : { op: 'skip' }
 }

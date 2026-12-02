@@ -14,14 +14,20 @@
  * profileId 必须编进 uuid：服务端 records 主键是 `(user_id, uuid)`，profile_id 只是普通列，
  * 不带这一维，3c 多档案上线后两个孩子会互相覆盖（而 uuid 上云后极难改）。
  */
-export const KINDS = ['session', 'checkin', 'badge', 'monster', 'reward', 'redemption', 'exam', 'card'] as const
+export const KINDS = [
+  'session', 'checkin', 'badge', 'monster', 'reward', 'redemption', 'exam', 'card',
+  'boss', 'companion', 'companion_item', 'quest', 'wish',
+] as const
 export type SyncKind = (typeof KINDS)[number]
 
 /**
- * 本地主键**就是**自然键的三类。这个谓词只管两件事：payload 要不要剥 `id`、
- * 找本地行是 `table.get(key)` 还是 `where('uuid')`。**与"能否派生确定性 uuid"无关**（7 类都能）。
+ * 本地主键**就是**自然键的类。这个谓词只管两件事：payload 要不要剥 `id`、
+ * 找本地行是 `table.get(key)` 还是 `where('uuid')`。**与"能否派生确定性 uuid"无关**（全部 13 类都能）。
  */
-export const KEYED_KINDS = ['checkin', 'badge', 'monster', 'card'] as const
+export const KEYED_KINDS = [
+  'checkin', 'badge', 'monster', 'card',
+  'boss', 'companion', 'companion_item', 'quest',
+] as const
 
 export function isKeyedKind(kind: SyncKind): boolean {
   return (KEYED_KINDS as readonly string[]).includes(kind)
@@ -44,7 +50,13 @@ export function naturalKeyOf(kind: SyncKind, row: Record<string, unknown>): stri
     case 'badge':
     case 'monster':
     case 'card':
+    case 'companion_item':
+    case 'quest':
       return typeof row.id === 'string' && row.id.length > 0 ? row.id : null
+    case 'boss':
+      return typeof row.weekKey === 'string' && row.weekKey.length > 0 ? row.weekKey : null
+    case 'companion':
+      return typeof row.monsterId === 'string' && row.monsterId.length > 0 ? row.monsterId : null
     case 'session': {
       const at = str(row.startedAtMs)
       const eye = typeof row.eye === 'string' && row.eye.length > 0 ? row.eye : null
@@ -52,6 +64,7 @@ export function naturalKeyOf(kind: SyncKind, row: Record<string, unknown>): stri
     }
     case 'reward':
     case 'redemption':
+    case 'wish':
       return str(row.createdAt)
     case 'exam': {
       const d = typeof row.date === 'string' && row.date.length > 0 ? row.date : null
