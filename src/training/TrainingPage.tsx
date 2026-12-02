@@ -26,11 +26,14 @@ import { getSkin, getSkinId, isSkinUnlocked, newlyUnlockedSkins, pickRandomSkin,
 import type { Skin } from '../skins/types'
 import { captureMonster, captureDailyOnCheckin, getOwnedReserveIdsByWorld } from '../dex/dex-service'
 import type { MonsterDef, World, Rarity } from '../dex/monster-defs'
-import { emptyByWorld, isWorld } from '../dex/monster-defs'
+import { emptyByWorld, isWorld, baseIdOf, getMonsterDef, isShinyId, MONSTER_DEFS } from '../dex/monster-defs'
 import type { CaptureResult } from '../dex/capture'
 import { MonsterImage } from '../dex/MonsterImage'
 import { readPxPerMm } from '../calibration/px-per-mm'
 import { getBossSnapshot, type BossSnapshot } from '../boss/boss-service'
+import { grantCompanionXp, readEquip, resolveActiveCompanionId, type GrantXpResult } from '../companion/companion-service'
+import { XP_ON_CHECKIN, xpProgress } from '../companion/companion-math'
+import { CompanionAvatar } from '../companion/CompanionAvatar'
 
 const TRANSITION_MS = 900
 const VOSK_MODEL_URL = asset('/models/vosk-model-small-cn-0.22.tar.gz')
@@ -72,6 +75,9 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
   // 视标自适应：一轮结束时判一次，结算页两个分支都据此渲染告知卡
   const [optoDecision, setOptoDecision] = useState<AdjustDecision>({ action: 'none' })
   const [bossReport, setBossReport] = useState<BossSnapshot | null>(null)
+  const [companionReport, setCompanionReport] = useState<{
+    def: MonsterDef; shiny: boolean; xp: GrantXpResult; hatId?: string; auraId?: string
+  } | null>(null)
 
   const t = useT()
   const pxPerMm = readPxPerMm()
@@ -311,8 +317,9 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
       return
     }
 
-    // 保底捕获：当天首次完成训练打卡时必得 1 只新怪兽
+    // 保底捕获：当天首次完成训练打卡时必得 1 只新怪兽；同时喂当前搭档 +30 XP
     let dailyCaptured: CaptureResult | null = null
+    let compCrowned = false
     if (result.outcome === 'checked-in') {
       dailyCaptured = await captureDailyOnCheckin(false, roundDateRef.current, Date.now())
       if (dailyCaptured) {
@@ -322,11 +329,26 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
           setCapturedByWorld((prev) => ({ ...prev, [d.def.world]: [...prev[d.def.world], d.def.id] }))
         }
       }
+      const compId = await resolveActiveCompanionId()
+      if (compId) {
+        const xpRes = await grantCompanionXp(compId, XP_ON_CHECKIN, Date.now())
+        if (xpRes) {
+          const eq = readEquip()
+          setCompanionReport({
+            def: getMonsterDef(baseIdOf(compId)) ?? MONSTER_DEFS[0],
+            shiny: isShinyId(compId),
+            xp: xpRes,
+            hatId: eq.hat,
+            auraId: eq.aura,
+          })
+          compCrowned = xpRes.justCrowned
+        }
+      }
     }
     const prevPoints = result.outcome === 'already' ? result.totalPoints : result.totalPoints - result.dailyPoints
     const skins = newlyUnlockedSkins(prevPoints, result.totalPoints)
     // 任何"额外收获"都用 badge/shiny 音效，纯打卡用 checkin
-    playSfx(bossSnap.justDefeated ? 'shiny' : unlocked.length > 0 || skins.length > 0 || dailyCaptured ? 'badge' : 'checkin')
+    playSfx(bossSnap.justDefeated || compCrowned ? 'shiny' : unlocked.length > 0 || skins.length > 0 || dailyCaptured ? 'badge' : 'checkin')
     setNewSkins(skins)
     setCheckin(result)
   }
@@ -366,6 +388,7 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
     setPaused(false)
     setOptoDecision({ action: 'none' })
     setBossReport(null)
+    setCompanionReport(null)
     // 新一轮重新定日期（上一轮可能是零点前开始的）
     roundDateRef.current = toDateStr(new Date())
     setSession(createSession('left', readDurationSec()))
@@ -493,6 +516,7 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
           </div>
         )}
         <BossReportCard snap={bossReport} />
+        <CompanionReportCard report={companionReport} />
         <OptotypeAdjustCard decision={optoDecision} dateStr={roundDateRef.current} />
       </div>
     )
@@ -856,6 +880,46 @@ function BossReportCard({ snap }: { snap: BossSnapshot | null }) {
       {snap.damage.hitDailyCap && (
         <div style={{ fontSize: 11, color: 'var(--coral)', fontWeight: 700, marginTop: 6 }}>{t('boss.dailyCapReached')}</div>
       )}
+    </div>
+  )
+}
+
+function CompanionReportCard({
+  report,
+}: {
+  report: { def: MonsterDef; shiny: boolean; xp: GrantXpResult; hatId?: string; auraId?: string } | null
+}) {
+  const t = useT()
+  if (!report) return null
+  const prog = xpProgress(report.xp.row.xp)
+  return (
+    <div
+      className="fq-card"
+      style={{
+        marginTop: 14,
+        textAlign: 'left',
+        border: report.xp.justCrowned ? '1.5px solid #ffb400' : '1.5px solid #ffd1e1',
+        background: 'linear-gradient(155deg, #fff2f6, #fff)',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+      }}
+    >
+      <div style={{ flexShrink: 0 }}>
+        <CompanionAvatar def={report.def} shiny={report.shiny} hatId={report.hatId} auraId={report.auraId} size={50} />
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: report.xp.justCrowned ? '#c97a00' : 'var(--ink)' }}>
+          {report.xp.justCrowned
+            ? t('comp.crownedToast')
+            : report.xp.justLeveledUp
+              ? t('comp.levelUpToast', { lv: report.xp.newLevel })
+              : t('comp.checkinXp', { name: t(report.def.nameKey), xp: XP_ON_CHECKIN })}
+        </div>
+        <div className="fq-bar" style={{ marginTop: 6, height: 7 }}>
+          <i style={{ width: `${prog.pct}%` }} />
+        </div>
+      </div>
     </div>
   )
 }

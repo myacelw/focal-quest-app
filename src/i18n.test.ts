@@ -268,4 +268,25 @@ describe('云同步与隐私政策文案', () => {
       expect(hasKey('en', k), `en 缺 ${k}`).toBe(true)
     }
   })
+
+  it('训练搭档与伙伴小屋文案在 zh 与 en 都成对存在', () => {
+    const keys = [
+      'comp.homeCard', 'comp.homeCardHint', 'comp.greetReady', 'comp.greetDone',
+      'comp.roomTitle', 'comp.empty', 'comp.levelMax', 'comp.levelProgress',
+      'comp.fedTodayBtn', 'comp.feedBtn', 'comp.fedToast', 'comp.crownedToast',
+      'comp.levelUpToast', 'comp.checkinXp', 'comp.crownedTag',
+      'comp.tab.pick', 'comp.tab.shop', 'comp.tab.crown',
+      'comp.slot.hat', 'comp.slot.aura', 'comp.slot.room',
+      'comp.buy', 'comp.equip', 'comp.unequip', 'comp.inUse', 'comp.noCrowned',
+      'comp.item.hat_santa', 'comp.item.hat_bow', 'comp.item.hat_star', 'comp.item.hat_crown',
+      'comp.item.hat_glasses', 'comp.item.hat_wizard',
+      'comp.item.aura_stardust', 'comp.item.aura_frost', 'comp.item.aura_rainbow', 'comp.item.aura_flame',
+      'comp.item.room_candy', 'comp.item.room_starlight', 'comp.item.room_treehouse',
+      'comp.item.room_coral', 'comp.item.room_christmas',
+    ]
+    for (const k of keys) {
+      expect(hasKey('zh', k), `zh 缺 ${k}`).toBe(true)
+      expect(hasKey('en', k), `en 缺 ${k}`).toBe(true)
+    }
+  })
 })

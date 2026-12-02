@@ -14,6 +14,7 @@ import { ChallengePage } from './challenge/ChallengePage'
 // 省下的首屏解析远不值那点点击延迟
 import { CardAlbum } from './cards/CardAlbum'
 import { BossHallPage } from './boss/BossHallPage'
+import { CompanionRoomPage } from './companion/CompanionRoomPage'
 import { listPending } from './rewards/rewards-service'
 import { lsGet, lsSet } from './data/storage'
 import { startSync } from './sync/engine'
@@ -32,7 +33,7 @@ import { useT } from './i18n'
  */
 const AdminPage = lazy(() => import('./admin/AdminPage').then((m) => ({ default: m.AdminPage })))
 
-type View = 'home' | 'train' | 'stats' | 'badges' | 'calib' | 'speech' | 'settings' | 'rewards' | 'privacy' | 'admin' | 'challenge' | 'cards' | 'boss'
+type View = 'home' | 'train' | 'stats' | 'badges' | 'calib' | 'speech' | 'settings' | 'rewards' | 'privacy' | 'admin' | 'challenge' | 'cards' | 'boss' | 'companion'
 
 /**
  * 常驻导航恒 5 项。手机竖屏 560px 断点是按「5 项英文导航单行所需 531px」算出来的，
@@ -94,6 +95,7 @@ export function App() {
             onOpenCards={() => setView('cards')}
             onOpenChallenge={() => setView('challenge')}
             onOpenBoss={() => setView('boss')}
+            onOpenCompanion={() => setView('companion')}
           />
         )}
         {/* onHome：不达标结算页的「回首页」次按钮。注意**不要**加 key——用重挂载来"重来"
@@ -110,6 +112,7 @@ export function App() {
         {/* 卡册也不进 NAV：入口在首页与图鉴并排（spec §9.2） */}
         {view === 'cards' && <CardAlbum />}
         {view === 'boss' && <BossHallPage onBack={() => setView('home')} />}
+        {view === 'companion' && <CompanionRoomPage onBack={() => setView('home')} />}
         {/* ErrorBoundary 不是装饰：React.lazy 的 import 一旦 reject（部署换了 hash 后旧
             chunk 404、Safari 回收缓存后离线首次点进来、SW 还没完成 precache），拒绝会在
             渲染期抛出，而全仓唯一的错误边界在 main.tsx 里包着整个 <App/>——那就变成
