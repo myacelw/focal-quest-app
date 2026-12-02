@@ -30,6 +30,7 @@ import { emptyByWorld, isWorld } from '../dex/monster-defs'
 import type { CaptureResult } from '../dex/capture'
 import { MonsterImage } from '../dex/MonsterImage'
 import { readPxPerMm } from '../calibration/px-per-mm'
+import { getBossSnapshot, type BossSnapshot } from '../boss/boss-service'
 
 const TRANSITION_MS = 900
 const VOSK_MODEL_URL = asset('/models/vosk-model-small-cn-0.22.tar.gz')
@@ -70,6 +71,7 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
   const [randomSkinId, setRandomSkinId] = useState<string | null>(null)
   // 视标自适应：一轮结束时判一次，结算页两个分支都据此渲染告知卡
   const [optoDecision, setOptoDecision] = useState<AdjustDecision>({ action: 'none' })
+  const [bossReport, setBossReport] = useState<BossSnapshot | null>(null)
 
   const t = useT()
   const pxPerMm = readPxPerMm()
@@ -280,6 +282,10 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
     }
     const result = await doCheckIn(roundDateRef.current, session.durationSec)
 
+    // 周 Boss 战报在 syncBadges 之前结算，以便刚击败 Boss 时顺便解锁第二季 Boss 勋章
+    const bossSnap = await getBossSnapshot(roundDateRef.current, Date.now())
+    setBossReport(bossSnap)
+
     // 勋章必须在分流**之前**判定：它衡量的是 sessions 的跨天累计成果，
     // 与"今天算不算完成"无关。挪到分流之后 = 不达标日的勋章被推迟到下次打卡，
     // unlockedAt 从此失真（CLAUDE.md：勋章/怪兽取最早，首次达成时刻才是正确语义）。
@@ -297,9 +303,10 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
 
     if (result.outcome === 'below-goal') {
       // 今天答对太少 = 今天不算完成：不打卡、不加分、不发保底怪、不算皮肤解锁、
-      // 不放完成音（'finish' 在节结束时已经响过了）。只有勋章这个"累计事实"可以响。
+      // 不放完成音（'finish' 在节结束时已经响过了）。只有勋章/Boss击败可响。
       setNewSkins([])
-      if (unlocked.length > 0) playSfx('badge')
+      if (bossSnap.justDefeated) playSfx('shiny')
+      else if (unlocked.length > 0) playSfx('badge')
       setCheckin(result)
       return
     }
@@ -318,8 +325,8 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
     }
     const prevPoints = result.outcome === 'already' ? result.totalPoints : result.totalPoints - result.dailyPoints
     const skins = newlyUnlockedSkins(prevPoints, result.totalPoints)
-    // 任何"额外收获"都用 badge 音效，纯打卡用 checkin
-    playSfx(unlocked.length > 0 || skins.length > 0 || dailyCaptured ? 'badge' : 'checkin')
+    // 任何"额外收获"都用 badge/shiny 音效，纯打卡用 checkin
+    playSfx(bossSnap.justDefeated ? 'shiny' : unlocked.length > 0 || skins.length > 0 || dailyCaptured ? 'badge' : 'checkin')
     setNewSkins(skins)
     setCheckin(result)
   }
@@ -358,6 +365,7 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
     setEggCaptureFx(null)
     setPaused(false)
     setOptoDecision({ action: 'none' })
+    setBossReport(null)
     // 新一轮重新定日期（上一轮可能是零点前开始的）
     roundDateRef.current = toDateStr(new Date())
     setSession(createSession('left', readDurationSec()))
@@ -419,6 +427,7 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
             </div>
           </div>
         )}
+        <BossReportCard snap={bossReport} />
         <OptotypeAdjustCard decision={optoDecision} dateStr={roundDateRef.current} />
         <button className="fq-cta coral" style={{ width: '100%', marginTop: 16 }} onClick={restartRound}>
           {t('goal.retry')}
@@ -483,6 +492,7 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
             <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 12 }}>{t('dex.empty')}</p>
           </div>
         )}
+        <BossReportCard snap={bossReport} />
         <OptotypeAdjustCard decision={optoDecision} dateStr={roundDateRef.current} />
       </div>
     )
@@ -804,6 +814,48 @@ function CapturedMonsterReveal({ def, shiny, delayMs }: { def: MonsterDef; shiny
       <div style={{ fontSize: 11, marginTop: 2, color: RARITY_BORDER[def.rarity] }}>
         {revealed ? t(`dex.rarity.${def.rarity}`) : ''}
       </div>
+    </div>
+  )
+}
+
+function BossReportCard({ snap }: { snap: BossSnapshot | null }) {
+  const t = useT()
+  if (!snap) return null
+  const pct = Math.min(100, Math.round((snap.damage.totalDamage / snap.row.hpTarget) * 100))
+  const name = snap.specialTitleKey
+    ? `${t(snap.specialTitleKey)} · ${t(snap.monster.nameKey)}`
+    : t(snap.monster.nameKey)
+  return (
+    <div
+      className="fq-card"
+      style={{
+        marginTop: 14,
+        textAlign: 'left',
+        border: snap.damage.defeated ? '1.5px solid #ffb400' : '1.5px solid #d5c8ff',
+        background: snap.damage.defeated ? 'linear-gradient(155deg, #fff9e6, #fff)' : 'linear-gradient(155deg, #f3efff, #fff)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ width: 46, height: 46, borderRadius: 12, padding: 3, background: snap.damage.defeated ? '#fff4cc' : '#2a214a', flexShrink: 0 }}>
+          <MonsterImage def={snap.monster} shiny={snap.damage.defeated} />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: snap.justDefeated ? '#c97a00' : 'var(--violet)' }}>
+            {snap.justDefeated ? t('boss.justDefeated') : t('boss.reportTitle')}
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--ink)', fontWeight: 700, marginTop: 2 }}>{name}</div>
+        </div>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>
+        <span>{snap.damage.defeated ? t('boss.defeatedBadge') : t('boss.hpRemain', { remain: snap.damage.remainHp, total: snap.row.hpTarget })}</span>
+        <span>{pct}%</span>
+      </div>
+      <div className="fq-bar" style={{ marginTop: 4, height: 7 }}>
+        <i style={{ width: `${pct}%`, background: snap.damage.defeated ? 'linear-gradient(90deg, #ffd93d, #ff9f1c)' : 'linear-gradient(90deg, #8b6cff, #ff6b6b)' }} />
+      </div>
+      {snap.damage.hitDailyCap && (
+        <div style={{ fontSize: 11, color: 'var(--coral)', fontWeight: 700, marginTop: 6 }}>{t('boss.dailyCapReached')}</div>
+      )}
     </div>
   )
 }

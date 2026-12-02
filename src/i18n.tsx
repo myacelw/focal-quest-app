@@ -709,6 +709,23 @@ const ZH: Dict = {
   'wish.preset.4': '睡前多听 15 分钟故事',
   'wish.preset.5': '买一包喜欢的盲袋或卡片',
   'wish.preset.6': '周末去游乐园或公园大玩半天',
+  // 周 Boss 讨伐战
+  'boss.special.christmas': '🎄 冬日星霜领主',
+  'boss.homeTitle': '⚔️ 本周 Boss · {week}',
+  'boss.defeatedBadge': '🏆 本周 Boss 已击败！',
+  'boss.hpRemain': '剩余血量 {remain}/{total}',
+  'boss.dailyCapReached': '🛡️ 今日已达 35% 护眼上限，明天再来砍一刀！',
+  'boss.hallTitle': '⚔️ 周 Boss 讨伐大厅',
+  'boss.hpDetail': '本周已造成 {dmg} / {total} 伤害（剩余 {remain}）',
+  'boss.eyeGuard': '护眼规则：每天最多造成 {cap} 点伤害（35% 血量），分至少 3 天击败，保护眼睛不熬肝～',
+  'boss.dailyBreakdown': '📅 本周每日输出',
+  'boss.day.mon': '一', 'boss.day.tue': '二', 'boss.day.wed': '三', 'boss.day.thu': '四',
+  'boss.day.fri': '五', 'boss.day.sat': '六', 'boss.day.sun': '日',
+  'boss.trophyWall': '🏅 讨伐印章墙',
+  'boss.statsSummary': '累计 {total} 只 · 最长连胜 {streak} 周',
+  'boss.noDefeats': '还没有击败过周 Boss，坚持几天训练就能拿下第一枚印章！',
+  'boss.justDefeated': '⚔️ 本周 Boss 已击破！太强啦！',
+  'boss.reportTitle': '⚔️ 本周 Boss 战报',
 }
 
 const EN: Dict = {
@@ -1335,6 +1352,23 @@ const EN: Dict = {
   'wish.preset.4': '15 extra minutes of bedtime story',
   'wish.preset.5': 'One pack of favorite trading cards',
   'wish.preset.6': 'Half-day trip to the park or arcade',
+  // Weekly Boss battle
+  'boss.special.christmas': '🎄 Winter Frost Lord',
+  'boss.homeTitle': '⚔️ Weekly Boss · {week}',
+  'boss.defeatedBadge': '🏆 Weekly Boss defeated!',
+  'boss.hpRemain': 'HP left {remain}/{total}',
+  'boss.dailyCapReached': '🛡️ Reached today’s 35% eye-care cap — come back tomorrow!',
+  'boss.hallTitle': '⚔️ Weekly Boss Hall',
+  'boss.hpDetail': 'Dealt {dmg} / {total} damage this week ({remain} left)',
+  'boss.eyeGuard': 'Eye-care cap: max {cap} dmg/day (35% HP), taking at least 3 days so your eyes never overwork.',
+  'boss.dailyBreakdown': '📅 Daily damage this week',
+  'boss.day.mon': 'Mon', 'boss.day.tue': 'Tue', 'boss.day.wed': 'Wed', 'boss.day.thu': 'Thu',
+  'boss.day.fri': 'Fri', 'boss.day.sat': 'Sat', 'boss.day.sun': 'Sun',
+  'boss.trophyWall': '🏅 Victory Seals',
+  'boss.statsSummary': '{total} defeated · best streak {streak}w',
+  'boss.noDefeats': 'No weekly Bosses defeated yet — keep training to earn your first seal!',
+  'boss.justDefeated': '⚔️ Weekly Boss defeated!',
+  'boss.reportTitle': '⚔️ Weekly Boss Report',
 }
 
 const DICT: Record<Lang, Dict> = { zh: ZH, en: EN }

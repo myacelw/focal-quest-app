@@ -254,4 +254,18 @@ describe('云同步与隐私政策文案', () => {
       expect(hasKey('en', k), `en 缺 ${k}`).toBe(true)
     }
   })
+
+  it('周 Boss 讨伐战文案在 zh 与 en 都成对存在', () => {
+    const keys = [
+      'boss.special.christmas', 'boss.homeTitle', 'boss.defeatedBadge', 'boss.hpRemain',
+      'boss.dailyCapReached', 'boss.hallTitle', 'boss.hpDetail', 'boss.eyeGuard',
+      'boss.dailyBreakdown', 'boss.day.mon', 'boss.day.tue', 'boss.day.wed', 'boss.day.thu',
+      'boss.day.fri', 'boss.day.sat', 'boss.day.sun', 'boss.trophyWall', 'boss.statsSummary',
+      'boss.noDefeats', 'boss.justDefeated', 'boss.reportTitle',
+    ]
+    for (const k of keys) {
+      expect(hasKey('zh', k), `zh 缺 ${k}`).toBe(true)
+      expect(hasKey('en', k), `en 缺 ${k}`).toBe(true)
+    }
+  })
 })

@@ -9,6 +9,7 @@ import { getSetProgress, type SetProgress } from './cards/cards-service'
 import { getAvailablePoints, getRepairStatus, doRepair, type RepairStatus } from './rewards/rewards-service'
 import { useT } from './i18n'
 import { ChallengeCard } from './challenge/ChallengeCard'
+import { BossCard } from './boss/BossCard'
 
 /** 卡册入口卡的两个合计数（跨全部卡套） */
 const cardOwned = (p: SetProgress[]): number => p.reduce((s, x) => s + x.owned, 0)
@@ -16,7 +17,7 @@ const cardTotal = (p: SetProgress[]): number => p.reduce((s, x) => s + x.total, 
 import { challengeUnlocked } from './challenge/challenge-unlock'
 import { readDurationSec } from './training/goal'
 
-export function HomePage({ onStart, onOpenDex, onOpenRewards, onOpenCards, onOpenChallenge }: { onStart: () => void; onOpenDex: () => void; onOpenRewards: () => void; onOpenCards: () => void; onOpenChallenge: () => void }) {
+export function HomePage({ onStart, onOpenDex, onOpenRewards, onOpenCards, onOpenChallenge, onOpenBoss }: { onStart: () => void; onOpenDex: () => void; onOpenRewards: () => void; onOpenCards: () => void; onOpenChallenge: () => void; onOpenBoss: () => void }) {
   const t = useT()
   const [stats, setStats] = useState<HomeStats | null>(null)
   const [dex, setDex] = useState<DexProgress | null>(null)
@@ -169,6 +170,9 @@ export function HomePage({ onStart, onOpenDex, onOpenRewards, onOpenCards, onOpe
 
         {/* 限时挑战入口：只在当天已完成训练时出现（spec §7），未解锁则整卡不渲染 */}
         {challengeUnlocked(stats) && <ChallengeCard onOpen={onOpenChallenge} />}
+
+        {/* 每周 Boss 讨伐战 */}
+        <BossCard onOpen={onOpenBoss} />
 
         {/* 入口：图鉴 | 奖励（两列，省纵向空间） */}
         <div className="fq-rise" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, animationDelay: '0.16s' }}>
