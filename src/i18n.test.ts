@@ -240,4 +240,18 @@ describe('云同步与隐私政策文案', () => {
       expect(hasKey('en', k), `en 缺 ${k}`).toBe(true)
     }
   })
+
+  it('愿望扭蛋机文案在 zh 与 en 都成对存在', () => {
+    const keys = [
+      'wish.configTitle', 'wish.configHint', 'wish.costLabel', 'wish.saveCost', 'wish.costSaved',
+      'wish.addTitle', 'wish.tier.common', 'wish.tier.rare', 'wish.seedBtn', 'wish.deleteConfirm',
+      'wish.cardTitle', 'wish.cardSub', 'wish.poolSummary', 'wish.poolToggle', 'wish.spinBtn',
+      'wish.spinning', 'wish.emptyPool', 'wish.gotCommon', 'wish.gotRare', 'wish.gotHint', 'wish.close',
+      'wish.preset.1', 'wish.preset.2', 'wish.preset.3', 'wish.preset.4', 'wish.preset.5', 'wish.preset.6',
+    ]
+    for (const k of keys) {
+      expect(hasKey('zh', k), `zh 缺 ${k}`).toBe(true)
+      expect(hasKey('en', k), `en 缺 ${k}`).toBe(true)
+    }
+  })
 })
