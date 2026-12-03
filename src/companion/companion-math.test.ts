@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { levelFromXp, xpProgress, isCrownedXp, MAX_LEVEL, MAX_XP } from './companion-math'
-import { COMPANION_ITEMS } from './companion-defs'
+import { COMPANION_ITEMS, COMPANION_PETS, DEFAULT_PET_ID, getCompanionPet } from './companion-defs'
+
+const petFiles = Object.keys(import.meta.glob('../../public/companion/pets/*.webp'))
 
 describe('companion-math', () => {
   it('等级曲线从 Lv.1 升至 Lv.10 皇冠满级', () => {
@@ -32,5 +34,19 @@ describe('COMPANION_ITEMS', () => {
     const ids = COMPANION_ITEMS.map((x) => x.id)
     expect(new Set(ids).size).toBe(ids.length)
     for (const id of ids) expect(id).not.toContain(':')
+  })
+})
+
+describe('COMPANION_PETS', () => {
+  it('共 9 只专属搭档（覆盖 crown-8）、id 唯一无冒号、且磁盘 WebP 立绘均存在', () => {
+    expect(COMPANION_PETS).toHaveLength(9)
+    expect(getCompanionPet(DEFAULT_PET_ID)?.id).toBe(DEFAULT_PET_ID)
+    const ids = COMPANION_PETS.map((p) => p.id)
+    expect(new Set(ids).size).toBe(9)
+    for (const pet of COMPANION_PETS) {
+      expect(pet.id).not.toContain(':')
+      expect(pet.image).toMatch(/^\/companion\/pets\/pet-[a-z]+\.webp$/)
+      expect(petFiles).toContain(`../../public${pet.image}`)
+    }
   })
 })

@@ -26,11 +26,12 @@ import { getSkin, getSkinId, isSkinUnlocked, newlyUnlockedSkins, pickRandomSkin,
 import type { Skin } from '../skins/types'
 import { captureMonster, captureDailyOnCheckin, getOwnedReserveIdsByWorld } from '../dex/dex-service'
 import type { MonsterDef, World, Rarity } from '../dex/monster-defs'
-import { emptyByWorld, isWorld, baseIdOf, getMonsterDef, isShinyId, MONSTER_DEFS } from '../dex/monster-defs'
+import { emptyByWorld, isWorld } from '../dex/monster-defs'
 import type { CaptureResult } from '../dex/capture'
 import { MonsterImage } from '../dex/MonsterImage'
 import { readPxPerMm } from '../calibration/px-per-mm'
 import { getBossSnapshot, type BossSnapshot } from '../boss/boss-service'
+import { COMPANION_PETS, getCompanionPet, type CompanionPetDef } from '../companion/companion-defs'
 import { grantCompanionXp, readEquip, resolveActiveCompanionId, type GrantXpResult } from '../companion/companion-service'
 import { XP_ON_CHECKIN, xpProgress } from '../companion/companion-math'
 import { CompanionAvatar } from '../companion/CompanionAvatar'
@@ -57,6 +58,7 @@ function readFlipMs(): number {
 
 export function TrainingPage({ onHome }: { onHome: () => void }) {
   const [muted, setMutedState] = useState(false)
+  const [voiceOn, setVoiceOn] = useState(() => lsGet('fzp.voiceEnabled') !== '0')
   const [session, setSession] = useState<SessionState>(() => createSession('left', readDurationSec()))
   const [checkin, setCheckin] = useState<CheckinResult | null>(null)
   const [newBadges, setNewBadges] = useState<BadgeDef[]>([])
@@ -77,7 +79,7 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
   const [optoDecision, setOptoDecision] = useState<AdjustDecision>({ action: 'none' })
   const [bossReport, setBossReport] = useState<BossSnapshot | null>(null)
   const [companionReport, setCompanionReport] = useState<{
-    def: MonsterDef; shiny: boolean; xp: GrantXpResult; hatId?: string; auraId?: string
+    pet: CompanionPetDef; xp: GrantXpResult; hatId?: string; auraId?: string
   } | null>(null)
 
   const t = useT()
@@ -110,12 +112,17 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
   const maxComboRef = useRef(0)
   const effectiveSkinIdRef = useRef('plain')
   const pausedRef = useRef(false)
+  const voiceOnRef = useRef(voiceOn)
   // beginSession 是普通函数，闭包里的 voskStatus 可能是旧值，用 ref 读当下真值
   const voskStatusRef = useRef<'idle' | 'loading' | 'ready' | 'failed'>('idle')
   const handleAnswerRef = useRef<(d: Direction) => void>(() => {})
 
   useEffect(() => { sessionRef.current = session }, [session])
   useEffect(() => { setMuted(muted) }, [muted])
+  useEffect(() => {
+    voiceOnRef.current = voiceOn
+    lsSet('fzp.voiceEnabled', voiceOn ? '1' : '0')
+  }, [voiceOn])
 
   useEffect(() => { pausedRef.current = paused }, [paused])
   useEffect(() => { voskStatusRef.current = voskStatus }, [voskStatus])
@@ -258,15 +265,7 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  function beginSession() {
-    // 立即出视标（触控就能玩），vosk 后台异步加载——不让用户干等 42MB 模型
-    savedRef.current = false
-    // 左眼节 = 一轮的开始：此刻定下本轮日期（换右眼时不刷新，否则又会跨零点裂成两天）
-    if (sessionRef.current.eye === 'left') roundDateRef.current = toDateStr(new Date())
-    sumReactionRef.current = 0
-    reactionCountRef.current = 0
-    setPaused(false)
-    setSession((s) => start(s, pickDirection(null, Math.random())))
+  function startVoiceRecognition() {
     if (voskRef.current) {
       setVoskStatus('ready')
       return
@@ -280,20 +279,58 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
       modelUrl: VOSK_MODEL_URL,
       grammar: VOSK_GRAMMAR,
       onResult: (text) => {
+        if (!voiceOnRef.current) return
         const parsed = parseAnswer(text)
         if (parsed?.kind === 'direction') handleAnswer(parsed.value)
       },
     })
       .then((c) => {
+        if (!voiceOnRef.current) {
+          c.stop()
+          setVoskStatus('idle')
+          return
+        }
         voskRef.current = c
         setVoskStatus('ready')
       })
       .catch(() => setVoskStatus('failed')) // 语音起不来不阻塞，触控兜底仍可用
   }
 
+  function toggleVoice() {
+    if (voiceOn) {
+      setVoiceOn(false)
+      voiceOnRef.current = false
+      voskRef.current?.stop()
+      voskRef.current = null
+      setVoskStatus('idle')
+    } else {
+      setVoiceOn(true)
+      voiceOnRef.current = true
+      if (running) startVoiceRecognition()
+    }
+  }
+
+  function beginSession() {
+    // 立即出视标（触控就能玩），vosk 后台异步加载——不让用户干等 42MB 模型
+    savedRef.current = false
+    setComboFx(null)
+    // 左眼节 = 一轮的开始：此刻定下本轮日期（换右眼时不刷新，否则又会跨零点裂成两天）
+    if (sessionRef.current.eye === 'left') roundDateRef.current = toDateStr(new Date())
+    sumReactionRef.current = 0
+    reactionCountRef.current = 0
+    setPaused(false)
+    setSession((s) => start(s, pickDirection(null, Math.random())))
+    if (!voiceOnRef.current) {
+      setVoskStatus('idle')
+      return
+    }
+    startVoiceRecognition()
+  }
+
   async function nextEyeOrFinish() {
     if (session.eye === 'left') {
       savedRef.current = false
+      setComboFx(null)
       setSession(createSession('right', readDurationSec()))
       return
     }
@@ -341,22 +378,19 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
         }
       }
       const compId = await resolveActiveCompanionId()
-      if (compId) {
-        const xpRes = await grantCompanionXp(compId, XP_ON_CHECKIN, Date.now())
-        if (xpRes) {
-          const eq = readEquip()
-          setCompanionReport({
-            def: getMonsterDef(baseIdOf(compId)) ?? MONSTER_DEFS[0],
-            shiny: isShinyId(compId),
-            xp: xpRes,
-            hatId: eq.hat,
-            auraId: eq.aura,
-          })
-          compCrowned = xpRes.justCrowned
-          if (compCrowned) {
-            const extra = await syncBadges(Date.now())
-            if (extra.length > 0) setNewBadges((prev) => [...prev, ...extra])
-          }
+      const xpRes = await grantCompanionXp(compId, XP_ON_CHECKIN, Date.now())
+      if (xpRes) {
+        const eq = readEquip()
+        setCompanionReport({
+          pet: getCompanionPet(compId) ?? COMPANION_PETS[0],
+          xp: xpRes,
+          hatId: eq.hat,
+          auraId: eq.aura,
+        })
+        compCrowned = xpRes.justCrowned
+        if (compCrowned) {
+          const extra = await syncBadges(Date.now())
+          if (extra.length > 0) setNewBadges((prev) => [...prev, ...extra])
         }
       }
     }
@@ -534,6 +568,9 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
         <BossReportCard snap={bossReport} />
         <CompanionReportCard report={companionReport} />
         <OptotypeAdjustCard decision={optoDecision} dateStr={roundDateRef.current} />
+        <button className="fq-cta" style={{ width: '100%', marginTop: 18 }} onClick={onHome}>
+          {t('challenge.back')}
+        </button>
       </div>
     )
   }
@@ -635,6 +672,16 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
         </div>
         <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 800, color: 'var(--violet)', fontSize: 15, minWidth: 40, textAlign: 'right' }}>{mmss}</span>
         <button className="fq-btn" style={{ padding: '7px 10px' }} onClick={() => setPaused(true)} aria-label={t('train.pause')}>⏸️</button>
+        <button
+          className="fq-btn"
+          style={{ padding: '7px 10px', opacity: voiceOn ? 1 : 0.45, textDecoration: voiceOn ? 'none' : 'line-through' }}
+          onClick={toggleVoice}
+          aria-label={voiceOn ? t('train.voiceOff') : t('train.voiceOn')}
+          aria-pressed={voiceOn}
+          title={voiceOn ? t('train.voiceOff') : t('train.voiceOn')}
+        >
+          🎤
+        </button>
         <button className="fq-btn" style={{ padding: '7px 10px' }} onClick={() => setMutedState((m) => !m)}>
           {muted ? '🔇' : '🔊'}
         </button>
@@ -889,7 +936,7 @@ function BossReportCard({ snap }: { snap: BossSnapshot | null }) {
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>
         <span>{snap.damage.defeated ? t('boss.defeatedBadge') : t('boss.hpRemain', { remain: snap.damage.remainHp, total: snap.row.hpTarget })}</span>
-        <span>{pct}%</span>
+        <span>{t('boss.pctDealt', { pct })}</span>
       </div>
       <div className="fq-bar" style={{ marginTop: 4, height: 7 }}>
         <i style={{ width: `${pct}%`, background: snap.damage.defeated ? 'linear-gradient(90deg, #ffd93d, #ff9f1c)' : 'linear-gradient(90deg, #8b6cff, #ff6b6b)' }} />
@@ -904,7 +951,7 @@ function BossReportCard({ snap }: { snap: BossSnapshot | null }) {
 function CompanionReportCard({
   report,
 }: {
-  report: { def: MonsterDef; shiny: boolean; xp: GrantXpResult; hatId?: string; auraId?: string } | null
+  report: { pet: CompanionPetDef; xp: GrantXpResult; hatId?: string; auraId?: string } | null
 }) {
   const t = useT()
   if (!report) return null
@@ -923,7 +970,7 @@ function CompanionReportCard({
       }}
     >
       <div style={{ flexShrink: 0 }}>
-        <CompanionAvatar def={report.def} shiny={report.shiny} hatId={report.hatId} auraId={report.auraId} size={50} />
+        <CompanionAvatar pet={report.pet} hatId={report.hatId} auraId={report.auraId} size={56} />
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: report.xp.justCrowned ? '#c97a00' : 'var(--ink)' }}>
@@ -931,7 +978,7 @@ function CompanionReportCard({
             ? t('comp.crownedToast')
             : report.xp.justLeveledUp
               ? t('comp.levelUpToast', { lv: report.xp.newLevel })
-              : t('comp.checkinXp', { name: t(report.def.nameKey), xp: XP_ON_CHECKIN })}
+              : t('comp.checkinXp', { name: t(report.pet.nameKey), xp: XP_ON_CHECKIN })}
         </div>
         <div className="fq-bar" style={{ marginTop: 6, height: 7 }}>
           <i style={{ width: `${prog.pct}%` }} />

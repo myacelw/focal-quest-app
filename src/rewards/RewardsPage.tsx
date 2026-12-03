@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { RewardRow, RedemptionRow, WishRow } from '../data/db'
 import { listRewards, getAvailablePoints, requestRedemption, listRedemptions, cancelRedemption } from './rewards-service'
 import { listWishes, spinWishGacha } from './wish-service'
@@ -6,7 +7,7 @@ import { readWishCost } from './wish-gacha'
 import { playSfx } from '../training/sfx'
 import { useT } from '../i18n'
 
-export function RewardsPage() {
+export function RewardsPage({ onBack, onOpenSettings }: { onBack?: () => void; onOpenSettings?: () => void }) {
   const t = useT()
   const [rewards, setRewards] = useState<RewardRow[] | null>(null)
   const [available, setAvailable] = useState(0)
@@ -54,7 +55,14 @@ export function RewardsPage() {
 
   return (
     <div className="fq-page fq-rise">
-      <h2 className="fq-h2">{t('reward.pageTitle')}</h2>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        {onBack && (
+          <button className="fq-btn" onClick={onBack} style={{ padding: '6px 12px', fontSize: 13 }}>
+            {t('privacy.back')}
+          </button>
+        )}
+        <h2 className="fq-h2">{t('reward.pageTitle')}</h2>
+      </div>
 
       {/* 可用积分 */}
       <div className="fq-card" style={{ marginTop: 14, textAlign: 'center' }}>
@@ -82,7 +90,14 @@ export function RewardsPage() {
         </div>
 
         {wishes.length === 0 ? (
-          <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>{t('wish.emptyPool')}</div>
+          <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <span>{t('wish.emptyPool')}</span>
+            {onOpenSettings && (
+              <button className="fq-btn" style={{ padding: '5px 10px', fontSize: 12 }} onClick={onOpenSettings}>
+                {t('nav.goSettings')}
+              </button>
+            )}
+          </div>
         ) : (
           <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, fontSize: 12 }}>
@@ -132,7 +147,14 @@ export function RewardsPage() {
 
       {/* 奖励列表 */}
       {rewards.length === 0 ? (
-        <div className="fq-card" style={{ marginTop: 14, color: 'var(--muted)', fontSize: 13 }}>{t('reward.emptyList')}</div>
+        <div className="fq-card" style={{ marginTop: 14, color: 'var(--muted)', fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          <span>{t('reward.emptyList')}</span>
+          {onOpenSettings && (
+            <button className="fq-btn" style={{ padding: '5px 10px', fontSize: 12 }} onClick={onOpenSettings}>
+              {t('nav.goSettings')}
+            </button>
+          )}
+        </div>
       ) : (
         rewards.map((r) => {
           const affordable = available >= r.cost
@@ -174,8 +196,8 @@ export function RewardsPage() {
         ))
       )}
 
-      {/* 扭蛋揭晓弹窗 */}
-      {wonWish && (
+      {/* 扭蛋揭晓弹窗：挂到 body 避开外层 .fq-rise 包含块 */}
+      {wonWish && createPortal(
         <div
           onClick={() => setWonWish(null)}
           style={{
@@ -203,7 +225,8 @@ export function RewardsPage() {
               {t('wish.close')}
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

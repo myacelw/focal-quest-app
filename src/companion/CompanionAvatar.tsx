@@ -1,93 +1,89 @@
 import { useState } from 'react'
-import type { MonsterDef } from '../dex/monster-defs'
-import { MonsterImage } from '../dex/MonsterImage'
+import { asset } from '../data/asset'
+import type { CompanionPetDef } from './companion-defs'
 
-/** 纯 SVG 头饰叠层，零 AI 出图 */
-function HatOverlay({ hatId }: { hatId?: string }) {
-  if (!hatId) return null
-  switch (hatId) {
-    case 'hat-santa':
-      return (
-        <svg viewBox="0 0 64 40" style={{ position: 'absolute', top: '-22%', left: '16%', width: '68%', pointerEvents: 'none', filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.2))' }}>
-          <path d="M12 30 C16 8, 38 4, 50 18 L44 26 L12 30 Z" fill="#e63946" />
-          <circle cx="52" cy="19" r="5" fill="#fff" />
-          <rect x="8" y="26" width="40" height="9" rx="4.5" fill="#fff" />
-        </svg>
-      )
-    case 'hat-crown':
-      return (
-        <svg viewBox="0 0 64 36" style={{ position: 'absolute', top: '-20%', left: '22%', width: '56%', pointerEvents: 'none', filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.2))' }}>
-          <path d="M8 30 L12 10 L24 20 L32 6 L40 20 L52 10 L56 30 Z" fill="#ffd93d" stroke="#e09f00" strokeWidth="2.5" strokeLinejoin="round" />
-          <circle cx="32" cy="22" r="3" fill="#ff5c86" />
-        </svg>
-      )
-    case 'hat-bow':
-      return (
-        <svg viewBox="0 0 64 36" style={{ position: 'absolute', top: '-14%', left: '24%', width: '52%', pointerEvents: 'none', filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.18))' }}>
-          <path d="M32 18 L10 6 L10 30 Z" fill="#ff6b9d" />
-          <path d="M32 18 L54 6 L54 30 Z" fill="#ff6b9d" />
-          <circle cx="32" cy="18" r="6" fill="#ffd93d" />
-        </svg>
-      )
-    case 'hat-star':
-      return (
-        <svg viewBox="0 0 40 40" style={{ position: 'absolute', top: '-12%', right: '8%', width: '38%', pointerEvents: 'none', filter: 'drop-shadow(0 2px 3px rgba(255,190,0,0.6))' }}>
-          <path d="M20 3 L24.5 14 L36 15 L27 23 L29.5 35 L20 29 L10.5 35 L13 23 L4 15 L15.5 14 Z" fill="#ffd93d" stroke="#f59f00" strokeWidth="1.5" />
-        </svg>
-      )
-    case 'hat-glasses':
-      return (
-        <svg viewBox="0 0 80 32" style={{ position: 'absolute', top: '26%', left: '14%', width: '72%', pointerEvents: 'none' }}>
-          <rect x="4" y="6" width="30" height="18" rx="6" fill="#231942" stroke="#ffd93d" strokeWidth="2.5" />
-          <rect x="46" y="6" width="30" height="18" rx="6" fill="#231942" stroke="#ffd93d" strokeWidth="2.5" />
-          <line x1="34" y1="14" x2="46" y2="14" stroke="#ffd93d" strokeWidth="3" />
-        </svg>
-      )
-    case 'hat-wizard':
-      return (
-        <svg viewBox="0 0 64 44" style={{ position: 'absolute', top: '-28%', left: '16%', width: '68%', pointerEvents: 'none', filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.25))' }}>
-          <ellipse cx="32" cy="36" rx="28" ry="6" fill="#5e3fd3" />
-          <path d="M16 35 L30 4 L48 35 Z" fill="#6c4bf0" />
-          <path d="M20 29 Q32 32 44 29" stroke="#ffd93d" strokeWidth="3.5" fill="none" />
-          <circle cx="31" cy="16" r="2.5" fill="#ffd93d" />
-        </svg>
-      )
+interface HatPlacement {
+  top: number
+  left: number
+  width: number
+}
+
+const HAT_LAYOUT: Record<string, HatPlacement> = {
+  'hat-santa': { top: 0, left: 19, width: 62 },
+  'hat-crown': { top: 3, left: 32, width: 36 },
+  'hat-bow': { top: 6, left: 30, width: 40 },
+  'hat-star': { top: 15, left: 54, width: 25 },
+  'hat-glasses': { top: 39, left: 28, width: 44 },
+  'hat-wizard': { top: -3, left: 20, width: 60 },
+}
+
+/** 透明贴纸头饰叠层（按统一 512×512 搭档比例锚点精确对齐） */
+function HatOverlay({ hatId, pet }: { hatId?: string; pet: CompanionPetDef }) {
+  if (!hatId || !(hatId in HAT_LAYOUT)) return null
+  const base = HAT_LAYOUT[hatId]
+  const topPct = hatId === 'hat-glasses'
+    ? (pet.glassesTopPct ?? base.top)
+    : base.top + (pet.crownOffsetPct ?? 0)
+  return (
+    <img
+      src={asset(`/companion/hats/${hatId}.webp`)}
+      alt=""
+      draggable={false}
+      style={{
+        position: 'absolute',
+        top: `${topPct}%`,
+        left: `${base.left}%`,
+        width: `${base.width}%`,
+        height: 'auto',
+        pointerEvents: 'none',
+        filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.22))',
+      }}
+    />
+  )
+}
+
+function auraHalo(auraId?: string): { background: string; boxShadow: string } | null {
+  switch (auraId) {
+    case 'aura-stardust':
+      return {
+        background: 'radial-gradient(circle, rgba(255,217,61,0.42) 0%, rgba(139,108,255,0.22) 55%, transparent 74%)',
+        boxShadow: '0 0 22px 2px rgba(255, 217, 61, 0.35)',
+      }
+    case 'aura-frost':
+      return {
+        background: 'radial-gradient(circle, rgba(160,235,255,0.46) 0%, rgba(78,205,196,0.22) 55%, transparent 74%)',
+        boxShadow: '0 0 22px 2px rgba(130, 224, 255, 0.38)',
+      }
+    case 'aura-rainbow':
+      return {
+        background: 'radial-gradient(circle, rgba(255,155,205,0.42) 0%, rgba(255,217,61,0.24) 45%, rgba(130,224,255,0.2) 64%, transparent 76%)',
+        boxShadow: '0 0 24px 3px rgba(255, 130, 185, 0.36)',
+      }
+    case 'aura-flame':
+      return {
+        background: 'radial-gradient(circle, rgba(255,138,91,0.46) 0%, rgba(255,107,107,0.24) 55%, transparent 74%)',
+        boxShadow: '0 0 24px 3px rgba(255, 120, 90, 0.4)',
+      }
     default:
       return null
   }
 }
 
-function auraStyle(auraId?: string): string | undefined {
-  switch (auraId) {
-    case 'aura-stardust':
-      return '0 0 0 4px rgba(255, 217, 61, 0.45), 0 0 18px 4px rgba(139, 108, 255, 0.45)'
-    case 'aura-frost':
-      return '0 0 0 4px rgba(130, 224, 255, 0.55), 0 0 20px 5px rgba(78, 205, 196, 0.5)'
-    case 'aura-rainbow':
-      return '0 0 0 4px rgba(255, 107, 157, 0.45), 0 0 20px 6px rgba(255, 217, 61, 0.55)'
-    case 'aura-flame':
-      return '0 0 0 4px rgba(255, 107, 107, 0.55), 0 0 22px 6px rgba(255, 138, 91, 0.65)'
-    default:
-      return undefined
-  }
-}
-
 export function CompanionAvatar({
-  def,
-  shiny,
+  pet,
   hatId,
   auraId,
-  size = 88,
+  size = 112,
   interactive = false,
 }: {
-  def: MonsterDef
-  shiny?: boolean
+  pet: CompanionPetDef
   hatId?: string
   auraId?: string
   size?: number
   interactive?: boolean
 }) {
   const [hop, setHop] = useState(false)
+  const halo = auraHalo(auraId)
 
   function triggerHop() {
     if (!interactive) return
@@ -103,25 +99,53 @@ export function CompanionAvatar({
         width: size,
         height: size,
         margin: '0 auto',
+        overflow: 'visible',
         cursor: interactive ? 'pointer' : undefined,
         transition: 'transform 0.25s cubic-bezier(0.2, 1.4, 0.4, 1)',
         transform: hop ? 'translateY(-10px) scale(1.06)' : 'none',
         userSelect: 'none',
       }}
     >
+      {halo && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: '6%',
+            borderRadius: '50%',
+            pointerEvents: 'none',
+            background: halo.background,
+            boxShadow: halo.boxShadow,
+          }}
+        />
+      )}
       <div
+        aria-hidden="true"
         style={{
+          position: 'absolute',
+          bottom: '2%',
+          left: '18%',
+          width: '64%',
+          height: '10%',
+          borderRadius: '50%',
+          background: 'radial-gradient(ellipse, rgba(45,30,75,0.22), transparent 72%)',
+          pointerEvents: 'none',
+        }}
+      />
+      <img
+        src={asset(pet.image)}
+        alt=""
+        draggable={false}
+        style={{
+          position: 'relative',
           width: '100%',
           height: '100%',
-          borderRadius: Math.round(size * 0.24),
-          overflow: 'hidden',
-          background: 'rgba(255,255,255,0.85)',
-          boxShadow: auraStyle(auraId),
+          objectFit: 'contain',
+          display: 'block',
+          filter: 'drop-shadow(0 4px 10px rgba(40,24,70,0.14))',
         }}
-      >
-        <MonsterImage def={def} shiny={shiny} />
-      </div>
-      <HatOverlay hatId={hatId} />
+      />
+      <HatOverlay hatId={hatId} pet={pet} />
     </div>
   )
 }

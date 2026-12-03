@@ -38,4 +38,23 @@ describe('boss-service', () => {
     const defeats = await listBossDefeats()
     expect(defeats).toHaveLength(1)
   })
+
+  it('登录前若先按空库缓存了 250 默认血量，同步拉取历史训练后未击败 Boss 自动重算修正为真实血量', async () => {
+    const first = await ensureCurrentBoss('2026-12-02', 1000)
+    expect(first.hpTarget).toBe(250)
+
+    // 模拟云同步拉取前 14 天每天 50 题记录（中位数 50 → ceil(50*4.5/10)*10 = 230）
+    const seeded = []
+    for (let i = 1; i <= 14; i++) {
+      const d = new Date('2026-11-30T00:00:00Z')
+      d.setUTCDate(d.getUTCDate() - i)
+      const dateStr = d.toISOString().slice(0, 10)
+      seeded.push({ date: dateStr, startedAtMs: i, eye: 'left' as const, answered: 50, correct: 50, flips: 50, elapsedSec: 180, acuity: 0.7 })
+    }
+    await db.sessions.bulkAdd(seeded)
+
+    const healed = await ensureCurrentBoss('2026-12-02', 2000)
+    expect(healed.hpTarget).toBe(230)
+    expect(healed.createdAt).toBe(1000)
+  })
 })

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { monstersOfWorld, TOTAL_MONSTERS, WORLDS, isShinyId, baseIdOf, MONSTER_DEFS, type MonsterDef, type Rarity } from './monster-defs'
 import { MonsterImage } from './MonsterImage'
 import { getOwnedMonsters } from './dex-service'
@@ -78,6 +79,9 @@ export function DexWall() {
           <span style={{ color: 'var(--violet)' }}>{pct}%</span>
         </div>
         <div className="fq-bar"><i style={{ width: `${pct}%` }} /></div>
+        <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8, lineHeight: 1.5 }}>
+          {t('dex.ruleHint')}
+        </div>
         {isComplete ? (
           <div style={{ marginTop: 10, fontSize: 14, fontWeight: 800, color: 'var(--lemon)', textAlign: 'center' }}>
             {t('dex.complete')}
@@ -122,8 +126,8 @@ export function DexWall() {
         )
       })}
 
-      {/* 放大卡片 modal */}
-      {zoom && (
+      {/* 放大卡片 modal：挂到 body 避免被外层 .fq-rise 包含块截获 */}
+      {zoom && createPortal(
         <div
           onClick={() => setZoom(null)}
           style={{
@@ -175,7 +179,8 @@ export function DexWall() {
               ✓
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

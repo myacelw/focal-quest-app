@@ -19,7 +19,7 @@ const TARGETS: Answer[] = [
 const VOSK_MODEL_URL = asset('/models/vosk-model-small-cn-0.22.tar.gz')
 const VOSK_GRAMMAR = ['一 二 三 四 五 六 七 八 九 上 下 左 右']
 
-export function SpeechTestPage() {
+export function SpeechTestPage({ onBack }: { onBack?: () => void }) {
   const t = useT()
   const [engine, setEngine] = useState<Engine>('A')
   const [idx, setIdx] = useState(0)
@@ -116,7 +116,14 @@ export function SpeechTestPage() {
 
   return (
     <div className="fq-page fq-rise">
-      <h2 className="fq-h2">{t('speech.title')}</h2>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        {onBack && (
+          <button className="fq-btn" onClick={onBack} style={{ padding: '6px 12px', fontSize: 13 }}>
+            {t('privacy.back')}
+          </button>
+        )}
+        <h2 className="fq-h2">{t('speech.title')}</h2>
+      </div>
       <p className="fq-sub">{t('speech.sub')}</p>
 
       <div className="fq-seg" style={{ marginTop: 14, display: 'flex' }}>

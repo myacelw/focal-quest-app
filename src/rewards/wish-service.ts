@@ -3,6 +3,7 @@ import { availablePoints, sumQuestBonusPoints } from './ledger'
 import { pickWish, readWishCost, type WishTier } from './wish-gacha'
 import { toDateStr } from '../data/date-utils'
 import { pushWishes, pushRedemptions } from '../data/api'
+import { notifyPendingChange } from './rewards-service'
 
 export async function listWishes(): Promise<WishRow[]> {
   const all = await db.wishes.toArray()
@@ -78,6 +79,9 @@ export async function spinWishGacha(now = Date.now(), rand = Math.random()): Pro
     },
   )
 
-  if (result.ok) pushRedemptions([result.redemption])
+  if (result.ok) {
+    pushRedemptions([result.redemption])
+    notifyPendingChange()
+  }
   return result
 }

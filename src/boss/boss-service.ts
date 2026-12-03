@@ -1,5 +1,6 @@
 import { db, type BossWeekRow } from '../data/db'
 import { pushBoss } from '../data/api'
+import { addDays } from '../data/date-utils'
 import { getMonsterDef, MONSTER_DEFS, type MonsterDef } from '../dex/monster-defs'
 import {
   weekKeyOf, mondayOfWeek, pickWeeklyBoss, computeBossHpTarget, computeWeekDamage,
@@ -14,15 +15,25 @@ export interface BossSnapshot {
   justDefeated: boolean
 }
 
-/** 确保本周 Boss 记录存在（首日初始化后落库并推云） */
+/** 确保本周 Boss 记录存在；若在云同步拉取历史前缓存了默认血量，同步后未击败的本周 Boss 自动重算修正 */
 export async function ensureCurrentBoss(todayStr: string, now = Date.now()): Promise<BossWeekRow> {
   const weekKey = weekKeyOf(todayStr)
   const existing = await db.bossWeeks.get(weekKey)
-  if (existing) return existing
-
   const sessions = await db.sessions.toArray()
-  const monday = mondayOfWeek(todayStr)
-  const hpTarget = computeBossHpTarget(sessions, monday)
+  const mon = mondayOfWeek(todayStr)
+  const start = addDays(mon, -14)
+  const hasPriorSamples = sessions.some((s) => s.correct > 0 && s.date >= start && s.date < mon)
+  const hpTarget = computeBossHpTarget(sessions, mon)
+  if (existing) {
+    if (existing.defeatedAt === undefined && hasPriorSamples && existing.hpTarget !== hpTarget) {
+      const updated: BossWeekRow = { ...existing, hpTarget }
+      await db.bossWeeks.put(updated)
+      pushBoss([updated])
+      return updated
+    }
+    return existing
+  }
+
   const picked = pickWeeklyBoss(weekKey)
   const row: BossWeekRow = {
     weekKey,

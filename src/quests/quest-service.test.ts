@@ -3,6 +3,7 @@ import { db } from '../data/db'
 import { CHEST_BONUS_POINTS, CHEST_BONUS_XP, QUEST_XP, WEEKLY_CHEST_STARS } from './quest-engine'
 import { claimDailyQuest, claimWeeklyChest, getQuestBoardState } from './quest-service'
 import { weekKeyOf } from '../boss/boss-engine'
+import { DEFAULT_PET_ID } from '../companion/companion-defs'
 
 vi.mock('../data/api', () => ({
   pushQuestClaims: vi.fn(),
@@ -33,7 +34,6 @@ afterEach(() => { delete (globalThis as unknown as Record<string, unknown>).loca
 
 describe('quest-service', () => {
   it('领取每日任务幂等加星并给当前搭档加 10 XP', async () => {
-    await db.monsters.put({ id: 'space-ufo', capturedAt: 1, source: 'daily' })
     await db.checkins.put({ date: '2026-12-25', streak: 1, dailyPoints: 30, totalPoints: 30 })
 
     const r1 = await claimDailyQuest('2026-12-25', 0, 1000)
@@ -42,7 +42,7 @@ describe('quest-service', () => {
     const r2 = await claimDailyQuest('2026-12-25', 0, 1001)
     expect(r2.claimed).toBe(false)
 
-    expect((await db.companions.get('space-ufo'))?.xp).toBe(QUEST_XP)
+    expect((await db.companions.get(DEFAULT_PET_ID))?.xp).toBe(QUEST_XP)
     const board = await getQuestBoardState('2026-12-25')
     expect(board.items[0].done).toBe(true)
     expect(board.items[0].claimed).toBe(true)
@@ -50,7 +50,6 @@ describe('quest-service', () => {
   })
 
   it('本周攒满 10 颗星才可开启周宝箱（+500 分 +50 亲密度）', async () => {
-    await db.monsters.put({ id: 'space-ufo', capturedAt: 1, source: 'daily' })
     const wk = weekKeyOf('2026-12-25')
     // 9 颗星不够
     for (let i = 0; i < 9; i++) {
@@ -71,7 +70,7 @@ describe('quest-service', () => {
 
     const chest = await db.questClaims.get(`w-${wk}`)
     expect(chest?.bonusPoints).toBe(CHEST_BONUS_POINTS)
-    expect((await db.companions.get('space-ufo'))?.xp).toBe(CHEST_BONUS_XP)
+    expect((await db.companions.get(DEFAULT_PET_ID))?.xp).toBe(CHEST_BONUS_XP)
     const board = await getQuestBoardState('2026-12-25')
     expect(board.weekStars).toBe(WEEKLY_CHEST_STARS)
     expect(board.chestClaimed).toBe(true)

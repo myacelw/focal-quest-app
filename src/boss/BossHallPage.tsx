@@ -9,7 +9,7 @@ import { useT } from '../i18n'
 
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
 
-export function BossHallPage({ onBack }: { onBack: () => void }) {
+export function BossHallPage({ onBack, onStartTrain }: { onBack: () => void; onStartTrain?: () => void }) {
   const t = useT()
   const [snap, setSnap] = useState<BossSnapshot | null>(null)
   const [defeats, setDefeats] = useState<BossWeekRow[]>([])
@@ -89,8 +89,16 @@ export function BossHallPage({ onBack }: { onBack: () => void }) {
           </div>
         )}
         <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10, lineHeight: 1.5 }}>
+          {t('boss.ruleHint')}
+        </p>
+        <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6, lineHeight: 1.5 }}>
           {t('boss.eyeGuard', { cap: snap.damage.dailyCap })}
         </p>
+        {snap.damage.totalDamage === 0 && onStartTrain && (
+          <button className="fq-cta" style={{ width: '100%', marginTop: 12 }} onClick={onStartTrain}>
+            {t('home.start')}
+          </button>
+        )}
       </div>
 
       {/* 本周每日伤害分布 */}

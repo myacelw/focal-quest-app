@@ -75,6 +75,17 @@ export async function listPending(): Promise<RedemptionRow[]> {
   return (await listRedemptions()).filter((r) => r.status === 'pending')
 }
 
+const pendingListeners = new Set<() => void>()
+
+export function onPendingChange(fn: () => void): () => void {
+  pendingListeners.add(fn)
+  return () => { pendingListeners.delete(fn) }
+}
+
+export function notifyPendingChange(): void {
+  pendingListeners.forEach((fn) => fn())
+}
+
 /** 孩子申请兑换：预扣（记 pending）。余额不足或奖励失效返回 null */
 export async function requestRedemption(rewardId: number): Promise<RedemptionRow | null> {
   const reward = await db.rewards.get(rewardId)
@@ -89,6 +100,7 @@ export async function requestRedemption(rewardId: number): Promise<RedemptionRow
   const id = await db.redemptions.add(row)
   const saved = { ...row, id }
   pushRedemptions([saved])
+  notifyPendingChange()
   return saved
 }
 
@@ -97,6 +109,7 @@ export async function fulfillRedemption(id: number): Promise<void> {
   await db.redemptions.update(id, { status: 'fulfilled', fulfilledAt: Date.now() })
   const row = await db.redemptions.get(id)
   if (row) pushRedemptions([row])
+  notifyPendingChange()
 }
 
 /** 家长取消：退回可用积分 */
@@ -104,6 +117,7 @@ export async function cancelRedemption(id: number): Promise<void> {
   await db.redemptions.update(id, { status: 'cancelled' })
   const row = await db.redemptions.get(id)
   if (row) pushRedemptions([row])
+  notifyPendingChange()
 }
 
 export interface RepairStatus extends RepairEligibility {

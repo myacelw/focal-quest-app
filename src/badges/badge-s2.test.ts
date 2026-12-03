@@ -12,6 +12,21 @@ describe('BADGES_S2 定义与去重', () => {
     expect(new Set(ALL_BADGES.map((b) => b.id)).size).toBe(54)
     expect(BADGES_S2.every((b) => b.season === 2 && b.threshold > 0)).toBe(true)
   })
+
+  it('第二季 24 枚勋章均有有效且互不重叠的 AI 宫格坐标 (sheet 3/4)', () => {
+    const slots = new Set<string>()
+    for (const b of BADGES_S2) {
+      expect(b.sprite).toBeDefined()
+      const s = b.sprite!
+      expect([3, 4]).toContain(s.sheet)
+      expect(s.row).toBeGreaterThanOrEqual(0)
+      expect(s.row).toBeLessThanOrEqual(3)
+      expect(s.col).toBeGreaterThanOrEqual(0)
+      expect(s.col).toBeLessThanOrEqual(3)
+      slots.add(`${s.sheet}-${s.row}-${s.col}`)
+    }
+    expect(slots.size).toBe(24)
+  })
 })
 
 describe('第二季新指标派生与解锁', () => {

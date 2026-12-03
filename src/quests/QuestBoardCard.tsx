@@ -99,7 +99,7 @@ export function QuestBoardCard({ onRewardChanged }: { onRewardChanged?: () => vo
                 {t('quest.claimStar')}
               </button>
             ) : (
-              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{t('quest.todo')}</span>
+              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{t('quest.todoReward')}</span>
             )}
           </div>
         ))}

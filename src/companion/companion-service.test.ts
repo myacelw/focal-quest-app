@@ -34,45 +34,45 @@ beforeEach(async () => {
 afterEach(() => { delete (globalThis as unknown as Record<string, unknown>).localStorage })
 
 describe('companion-service', () => {
-  it('未选搭档时自动回落最近捕获的怪兽，支持闪光版', async () => {
-    expect(await getActiveCompanion('2026-12-25')).toBeNull()
-    await db.monsters.bulkPut([
-      { id: 'space-ufo', capturedAt: 100, source: 'daily' },
-      { id: 'space-ufo~shiny', capturedAt: 200, source: 'egg' },
-    ])
-    const s1 = await getActiveCompanion('2026-12-25')
-    expect(s1?.monsterId).toBe('space-ufo~shiny')
-    expect(s1?.shiny).toBe(true)
+  it('未选搭档或 localStorage 存有旧怪兽 id 时平滑回落 pet-bunny，切换精选搭档生效', async () => {
+    const s0 = await getActiveCompanion('2026-12-25')
+    expect(s0.monsterId).toBe('pet-bunny')
+    expect(s0.pet.id).toBe('pet-bunny')
 
-    setActiveCompanionId('space-ufo')
+    // 模拟旧版浏览器缓存了怪兽 id
+    setActiveCompanionId('space-alien')
+    const sLegacy = await getActiveCompanion('2026-12-25')
+    expect(sLegacy.monsterId).toBe('pet-bunny')
+
+    setActiveCompanionId('pet-kitty')
     const s2 = await getActiveCompanion('2026-12-25')
-    expect(s2?.monsterId).toBe('space-ufo')
-    expect(s2?.shiny).toBe(false)
+    expect(s2.monsterId).toBe('pet-kitty')
+    expect(s2.pet.id).toBe('pet-kitty')
   })
 
   it('grantCompanionXp 累加经验并在满级时记录 crownedAt + 汇总基础 id', async () => {
-    const r1 = await grantCompanionXp('space-ufo~shiny', MAX_XP - 10, 1000)
+    const r1 = await grantCompanionXp('pet-bunny', MAX_XP - 10, 1000)
     expect(r1?.justCrowned).toBe(false)
     expect((await listCrownedBaseIds()).size).toBe(0)
 
-    const r2 = await grantCompanionXp('space-ufo~shiny', 30, 2000)
+    const r2 = await grantCompanionXp('pet-bunny', 30, 2000)
     expect(r2?.justCrowned).toBe(true)
     expect(r2?.row.crownedAt).toBe(2000)
-    expect((await listCrownedBaseIds()).has('space-ufo')).toBe(true)
+    expect((await listCrownedBaseIds()).has('pet-bunny')).toBe(true)
   })
 
   it('每日零食严格每天限喂 1 次', async () => {
     await db.checkins.put({ date: '2026-12-25', streak: 1, dailyPoints: 5000, totalPoints: 5000 })
-    const r1 = await feedDailySnack('space-ufo', '2026-12-25', 1000)
+    const r1 = await feedDailySnack('pet-bunny', '2026-12-25', 1000)
     expect(r1.ok).toBe(true)
     if (r1.ok) expect(r1.xp.row.xp).toBe(XP_ON_SNACK)
 
     // 当天第二次被拦
-    const r2 = await feedDailySnack('space-ufo', '2026-12-25', 2000)
+    const r2 = await feedDailySnack('pet-bunny', '2026-12-25', 2000)
     expect(r2).toEqual({ ok: false, reason: 'already-fed' })
 
     // 隔天可再次喂食
-    const r3 = await feedDailySnack('space-ufo', '2026-12-26', 3000)
+    const r3 = await feedDailySnack('pet-bunny', '2026-12-26', 3000)
     expect(r3.ok).toBe(true)
     expect((await db.redemptions.where('kind').equals('snack').toArray()).every((x) => x.cost === SNACK_COST && x.status === 'fulfilled')).toBe(true)
   })

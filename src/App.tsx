@@ -16,7 +16,9 @@ import { CardAlbum } from './cards/CardAlbum'
 import { BossHallPage } from './boss/BossHallPage'
 import { CompanionRoomPage } from './companion/CompanionRoomPage'
 import { Season2WelcomeModal } from './Season2WelcomeModal'
-import { listPending } from './rewards/rewards-service'
+import { grantGiftItem } from './companion/companion-service'
+import { db } from './data/db'
+import { listPending, onPendingChange } from './rewards/rewards-service'
 import { lsGet, lsSet } from './data/storage'
 import { startSync } from './sync/engine'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -54,12 +56,28 @@ export function App() {
   const t = useT()
   const [view, setView] = useState<View>('home')
   const [showOnboard, setShowOnboard] = useState(() => !lsGet('fzp.onboarded'))
-  const [showS2Welcome, setShowS2Welcome] = useState(() => !lsGet('fzp.s2WelcomeSeen'))
+  const [showS2Welcome, setShowS2Welcome] = useState(false)
   // 勋章页初始 tab：首页收集进度卡片点击时设为 'dex' 再跳过去
   const [badgeTab, setBadgeTab] = useState<DexTab>('badges')
-  // 待确认兑换数量：挂载及每次切视图刷新（驱动设置导航红点）
+  // 待确认兑换数量：挂载、切视图及任意兑现/核销变更后实时刷新（驱动设置导航红点）
   const [pendingCount, setPendingCount] = useState(0)
-  useEffect(() => { void listPending().then((p) => setPendingCount(p.length)) }, [view])
+  useEffect(() => {
+    const refresh = () => { void listPending().then((p) => setPendingCount(p.length)) }
+    refresh()
+    return onPendingChange(refresh)
+  }, [view])
+  // 新用户不叠弹第二季升级贺卡（直接静默赠送圣诞帽）；仅对已有训练/打卡记录的老用户弹出一次
+  useEffect(() => {
+    if (showOnboard || lsGet('fzp.s2WelcomeSeen')) return
+    void Promise.all([db.sessions.count(), db.checkins.count()]).then(([sessions, checkins]) => {
+      if (sessions > 0 || checkins > 0) {
+        setShowS2Welcome(true)
+      } else {
+        lsSet('fzp.s2WelcomeSeen', '1')
+        void grantGiftItem('hat-santa')
+      }
+    })
+  }, [showOnboard])
   // 启动即同步一次；引擎自己挂 online 监听与入队钩子。
   // 没登录 / 断网 / 后端挂了都只是静默跳过，训练照常（全量重推只在登录与恢复备份时做）。
   // 返回 startSync 的清理函数：StrictMode 下 effect 会跑两次，否则 online 监听会叠加。
@@ -95,6 +113,7 @@ export function App() {
         {view === 'home' && (
           <HomePage
             onStart={() => setView('train')}
+            onOpenCalib={() => setView('calib')}
             onOpenDex={() => { setBadgeTab('dex'); setView('badges') }}
             onOpenRewards={() => setView('rewards')}
             onOpenCards={() => setView('cards')}
@@ -108,16 +127,16 @@ export function App() {
         {view === 'train' && <TrainingPage onHome={() => setView('home')} />}
         {view === 'stats' && <StatsPage />}
         {view === 'badges' && <BadgeWall initialTab={badgeTab} />}
-        {view === 'calib' && <CalibrationPage />}
-        {view === 'speech' && <SpeechTestPage />}
-        {view === 'rewards' && <RewardsPage />}
+        {view === 'calib' && <CalibrationPage onBack={() => setView('settings')} />}
+        {view === 'speech' && <SpeechTestPage onBack={() => setView('settings')} />}
+        {view === 'rewards' && <RewardsPage onBack={() => setView('home')} onOpenSettings={() => setView('settings')} />}
         {view === 'privacy' && <PrivacyPage onBack={() => setView('settings')} />}
         {/* 挑战页不进 NAV：入口只在首页"当天已练完"时出现（spec §7），与 privacy 同构 */}
         {view === 'challenge' && <ChallengePage onBack={() => setView('home')} />}
         {/* 卡册也不进 NAV：入口在首页与图鉴并排（spec §9.2） */}
-        {view === 'cards' && <CardAlbum />}
-        {view === 'boss' && <BossHallPage onBack={() => setView('home')} />}
-        {view === 'companion' && <CompanionRoomPage onBack={() => setView('home')} />}
+        {view === 'cards' && <CardAlbum onBack={() => setView('home')} />}
+        {view === 'boss' && <BossHallPage onBack={() => setView('home')} onStartTrain={() => setView('train')} />}
+        {view === 'companion' && <CompanionRoomPage onBack={() => setView('home')} onStartTrain={() => setView('train')} />}
         {/* ErrorBoundary 不是装饰：React.lazy 的 import 一旦 reject（部署换了 hash 后旧
             chunk 404、Safari 回收缓存后离线首次点进来、SW 还没完成 precache），拒绝会在
             渲染期抛出，而全仓唯一的错误边界在 main.tsx 里包着整个 <App/>——那就变成

@@ -2,10 +2,11 @@ import { db, type CompanionItemRow, type CompanionRow, type RedemptionRow } from
 import { pushCompanionItems, pushCompanions, pushRedemptions } from '../data/api'
 import { toDateStr } from '../data/date-utils'
 import { lsGet, lsSet } from '../data/storage'
-import { baseIdOf, getMonsterDef, isShinyId, MONSTER_DEFS, type MonsterDef } from '../dex/monster-defs'
+import { baseIdOf } from '../dex/monster-defs'
 import { availablePoints, sumQuestBonusPoints } from '../rewards/ledger'
 import {
-  COMPANION_ITEMS, DEFAULT_EQUIP, getCompanionItem, type CompanionEquip,
+  COMPANION_ITEMS, COMPANION_PETS, DEFAULT_EQUIP, DEFAULT_PET_ID,
+  getCompanionItem, getCompanionPet, type CompanionEquip, type CompanionPetDef,
 } from './companion-defs'
 import {
   isCrownedXp, levelFromXp, SNACK_COST, XP_ON_SNACK, xpProgress, type XpProgress,
@@ -35,24 +36,20 @@ export function writeEquip(eq: CompanionEquip): void {
   lsSet(COMPANION_EQUIP_KEY, JSON.stringify(eq))
 }
 
-export function setActiveCompanionId(monsterId: string): void {
-  lsSet(COMPANION_ACTIVE_KEY, monsterId)
+export function setActiveCompanionId(petId: string): void {
+  lsSet(COMPANION_ACTIVE_KEY, petId)
 }
 
-/** 解析当前激活搭档 id：优先取已选且已捕获的怪，否则回落最近捕获的怪 */
-export async function resolveActiveCompanionId(): Promise<string | null> {
-  const monsters = await db.monsters.toArray()
-  if (monsters.length === 0) return null
+/** 解析当前激活搭档 id：取已选且在精选宠物池中的搭档，旧版怪兽 id 自动平滑迁移到默认小兔 */
+export async function resolveActiveCompanionId(): Promise<string> {
   const saved = lsGet(COMPANION_ACTIVE_KEY)
-  if (saved && monsters.some((m) => m.id === saved)) return saved
-  const latest = [...monsters].sort((a, b) => b.capturedAt - a.capturedAt)[0]
-  return latest.id
+  if (saved && getCompanionPet(saved)) return saved
+  return DEFAULT_PET_ID
 }
 
 export interface ActiveCompanionState {
   monsterId: string
-  def: MonsterDef
-  shiny: boolean
+  pet: CompanionPetDef
   row: CompanionRow
   progress: XpProgress
   equip: CompanionEquip
@@ -60,22 +57,15 @@ export interface ActiveCompanionState {
   fedToday: boolean
 }
 
-export async function getActiveCompanion(todayStr: string): Promise<ActiveCompanionState | null> {
-  const [monsters, companions, items, reds] = await Promise.all([
-    db.monsters.toArray(),
+export async function getActiveCompanion(todayStr: string): Promise<ActiveCompanionState> {
+  const [companions, items, reds] = await Promise.all([
     db.companions.toArray(),
     db.companionItems.toArray(),
     db.redemptions.toArray(),
   ])
-  if (monsters.length === 0) return null
 
-  const saved = lsGet(COMPANION_ACTIVE_KEY)
-  const monsterId = saved && monsters.some((m) => m.id === saved)
-    ? saved
-    : [...monsters].sort((a, b) => b.capturedAt - a.capturedAt)[0].id
-
-  const def = getMonsterDef(baseIdOf(monsterId)) ?? MONSTER_DEFS[0]
-  const shiny = isShinyId(monsterId)
+  const monsterId = await resolveActiveCompanionId()
+  const pet = getCompanionPet(monsterId) ?? COMPANION_PETS[0]
   const row = companions.find((c) => c.monsterId === monsterId) ?? { monsterId, xp: 0, updatedAt: 0 }
 
   const ownedItems = new Set<string>(items.map((i) => i.id))
@@ -93,8 +83,7 @@ export async function getActiveCompanion(todayStr: string): Promise<ActiveCompan
 
   return {
     monsterId,
-    def,
-    shiny,
+    pet,
     row,
     progress: xpProgress(row.xp),
     equip,

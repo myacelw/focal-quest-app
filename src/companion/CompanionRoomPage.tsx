@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
-import { db, type CompanionRow, type MonsterRow } from '../data/db'
+import { asset } from '../data/asset'
+import { db, type CompanionRow } from '../data/db'
 import { toDateStr } from '../data/date-utils'
-import { baseIdOf, getMonsterDef, isShinyId, MONSTER_DEFS } from '../dex/monster-defs'
-import { MonsterImage } from '../dex/MonsterImage'
 import { getAvailablePoints } from '../rewards/rewards-service'
 import { playSfx } from '../training/sfx'
 import { syncBadges } from '../badges/badge-service'
 import { useT } from '../i18n'
-import { COMPANION_ITEMS, type CompanionEquip, type ItemSlot } from './companion-defs'
+import { COMPANION_ITEMS, COMPANION_PETS, type CompanionEquip, type ItemSlot } from './companion-defs'
 import { MAX_LEVEL, SNACK_COST, XP_ON_SNACK, isCrownedXp, xpProgress } from './companion-math'
 import {
   buyCompanionItem, feedDailySnack, getActiveCompanion, setActiveCompanionId, writeEquip,
@@ -15,41 +14,38 @@ import {
 } from './companion-service'
 import { CompanionAvatar } from './CompanionAvatar'
 
-function roomStyle(roomId: string): { bg: string; border: string; deco: string } {
+function roomStyle(roomId: string): { image: string; border: string; dark: boolean } {
   switch (roomId) {
     case 'room-starlight':
-      return { bg: 'linear-gradient(160deg, #1f1942 0%, #3a2b7a 60%, #5b45a8 100%)', border: '#8b6cff', deco: '🌙✨⭐' }
+      return { image: asset('/companion/rooms/room-starlight.webp'), border: '#8b6cff', dark: true }
     case 'room-treehouse':
-      return { bg: 'linear-gradient(160deg, #e7f7e4 0%, #ffffff 55%, #f5efe0 100%)', border: '#66bb6a', deco: '🌳🍃🦋' }
+      return { image: asset('/companion/rooms/room-treehouse.webp'), border: '#66bb6a', dark: false }
     case 'room-coral':
-      return { bg: 'linear-gradient(160deg, #dff6ff 0%, #ffffff 55%, #e8f1ff 100%)', border: '#4ecdc4', deco: '🪸🐚🫧' }
+      return { image: asset('/companion/rooms/room-coral.webp'), border: '#4ecdc4', dark: false }
     case 'room-christmas':
-      return { bg: 'linear-gradient(160deg, #fff0ef 0%, #fffaf0 55%, #e8f8ec 100%)', border: '#ff6b6b', deco: '🎄🎁❄️' }
+      return { image: asset('/companion/rooms/room-christmas.webp'), border: '#ff6b6b', dark: false }
     default:
-      return { bg: 'linear-gradient(160deg, #efe9ff 0%, #ffffff 55%, #fff4ec 100%)', border: '#d8ccf3', deco: '🍬🌈✨' }
+      return { image: asset('/companion/rooms/room-candy.webp'), border: '#d8ccf3', dark: false }
   }
 }
 
-export function CompanionRoomPage({ onBack }: { onBack: () => void }) {
+export function CompanionRoomPage({ onBack }: { onBack: () => void; onStartTrain?: () => void }) {
   const t = useT()
-  const [state, setState] = useState<ActiveCompanionState | null | undefined>(undefined)
+  const [state, setState] = useState<ActiveCompanionState | undefined>(undefined)
   const [available, setAvailable] = useState(0)
-  const [ownedMonsters, setOwnedMonsters] = useState<MonsterRow[]>([])
   const [compMap, setCompMap] = useState<Map<string, CompanionRow>>(new Map())
   const [tab, setTab] = useState<'pick' | 'shop' | 'crown'>('pick')
   const [msg, setMsg] = useState<string | null>(null)
 
   async function refresh() {
     const today = toDateStr(new Date())
-    const [active, av, mons, comps] = await Promise.all([
+    const [active, av, comps] = await Promise.all([
       getActiveCompanion(today),
       getAvailablePoints(),
-      db.monsters.toArray(),
       db.companions.toArray(),
     ])
     setState(active)
     setAvailable(av)
-    setOwnedMonsters([...mons].sort((a, b) => b.capturedAt - a.capturedAt))
     setCompMap(new Map(comps.map((c) => [c.monsterId, c])))
   }
 
@@ -57,25 +53,13 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void }) {
 
   if (state === undefined) return <div className="fq-page">{t('home.loading')}</div>
 
-  if (state === null) {
-    return (
-      <div className="fq-page fq-rise">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button className="fq-btn" onClick={onBack} style={{ padding: '6px 12px', fontSize: 13 }}>{t('privacy.back')}</button>
-          <h2 className="fq-h2">{t('comp.roomTitle')}</h2>
-        </div>
-        <div className="fq-card" style={{ marginTop: 18, textAlign: 'center', padding: 28 }}>
-          <div style={{ fontSize: 48 }}>🥚</div>
-          <div style={{ fontSize: 15, fontWeight: 700, marginTop: 10 }}>{t('comp.empty')}</div>
-        </div>
-      </div>
-    )
-  }
-
   const rs = roomStyle(state.equip.room)
-  const darkRoom = state.equip.room === 'room-starlight'
-  const crownedList = ownedMonsters.filter((m) => {
-    const c = compMap.get(m.id)
+  const darkRoom = rs.dark
+  const stageScrim = darkRoom
+    ? 'linear-gradient(180deg, rgba(16,12,40,0.12) 0%, rgba(16,12,40,0.68) 100%)'
+    : 'linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.80) 100%)'
+  const crownedList = COMPANION_PETS.filter((p) => {
+    const c = compMap.get(p.id)
     return c !== undefined && (c.crownedAt !== undefined || isCrownedXp(c.xp))
   })
 
@@ -131,24 +115,27 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void }) {
         style={{
           marginTop: 14,
           textAlign: 'center',
-          padding: '22px 18px 18px',
-          background: rs.bg,
+          padding: '32px 18px 18px',
+          backgroundColor: darkRoom ? '#1f1942' : '#fff',
+          backgroundImage: `${stageScrim}, url(${rs.image})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
           border: `2px solid ${rs.border}`,
           color: darkRoom ? '#fff' : 'var(--ink)',
+          textShadow: darkRoom ? '0 1px 4px rgba(0,0,0,0.6)' : '0 1px 2px rgba(255,255,255,0.8)',
         }}
       >
-        <div style={{ fontSize: 16, letterSpacing: 4, opacity: 0.9, marginBottom: 8 }}>{rs.deco}</div>
-        <CompanionAvatar
-          def={state.def}
-          shiny={state.shiny}
-          hatId={state.equip.hat}
-          auraId={state.equip.aura}
-          size={108}
-          interactive
-        />
-        <div style={{ fontSize: 18, fontWeight: 800, marginTop: 12 }}>
-          {t(state.def.nameKey)}
-          {state.shiny && <span style={{ color: '#ffd93d' }}> ✨</span>}
+        <div style={{ marginTop: 16 }}>
+          <CompanionAvatar
+            pet={state.pet}
+            hatId={state.equip.hat}
+            auraId={state.equip.aura}
+            size={156}
+            interactive
+          />
+        </div>
+        <div style={{ fontSize: 18, fontWeight: 800, marginTop: 10 }}>
+          {t(state.pet.nameKey)}
           {state.progress.crowned && <span> 👑</span>}
         </div>
         <div style={{ fontSize: 12, opacity: 0.85, marginTop: 4 }}>
@@ -191,17 +178,15 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void }) {
       </div>
 
       {tab === 'pick' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: 10, marginTop: 14 }}>
-          {ownedMonsters.map((m) => {
-            const def = getMonsterDef(baseIdOf(m.id)) ?? MONSTER_DEFS[0]
-            const shiny = isShinyId(m.id)
-            const c = compMap.get(m.id)
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))', gap: 10, marginTop: 14 }}>
+          {COMPANION_PETS.map((p) => {
+            const c = compMap.get(p.id)
             const prog = xpProgress(c?.xp ?? 0)
-            const isActive = m.id === state.monsterId
+            const isActive = p.id === state.monsterId
             return (
               <button
-                key={m.id}
-                onClick={() => { setActiveCompanionId(m.id); void refresh() }}
+                key={p.id}
+                onClick={() => { setMsg(null); setActiveCompanionId(p.id); void refresh() }}
                 className="fq-card"
                 style={{
                   padding: '10px 6px',
@@ -211,13 +196,17 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void }) {
                   background: isActive ? '#f5f0ff' : '#fff',
                 }}
               >
-                <div style={{ width: 56, height: 56, margin: '0 auto', position: 'relative' }}>
-                  <MonsterImage def={def} shiny={shiny} />
+                <div style={{ width: 72, height: 72, margin: '0 auto', position: 'relative' }}>
+                  <img
+                    src={asset(p.image)}
+                    alt=""
+                    draggable={false}
+                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                  />
                   {prog.crowned && <span style={{ position: 'absolute', top: -4, left: -4, fontSize: 13 }}>👑</span>}
-                  {shiny && <span style={{ position: 'absolute', top: -4, right: -4, fontSize: 12 }}>✨</span>}
                 </div>
                 <div style={{ fontSize: 12, fontWeight: 700, marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {t(def.nameKey)}
+                  {t(p.nameKey)}
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--violet)', fontWeight: 700 }}>Lv.{prog.level}</div>
               </button>
@@ -241,9 +230,18 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void }) {
                   const canBuy = available >= it.cost
                   return (
                     <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <div style={{ fontSize: 13, fontWeight: 700 }}>
-                        {it.icon} {t(it.nameKey)}
-                        {!owned && <span style={{ fontSize: 12, color: 'var(--muted)', marginLeft: 6 }}>{t('reward.cost', { n: it.cost })}</span>}
+                      <div style={{ fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                        {slot === 'hat' ? (
+                          <img src={asset(`/companion/hats/${it.id}.webp`)} alt="" style={{ width: 32, height: 32, objectFit: 'contain', flexShrink: 0 }} />
+                        ) : slot === 'room' ? (
+                          <img src={asset(`/companion/rooms/${it.id}.webp`)} alt="" style={{ width: 46, height: 26, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--line)', flexShrink: 0 }} />
+                        ) : (
+                          <span style={{ width: 32, textAlign: 'center', fontSize: 18, flexShrink: 0 }}>{it.icon}</span>
+                        )}
+                        <span>
+                          {t(it.nameKey)}
+                          {!owned && <span style={{ fontSize: 12, color: 'var(--muted)', marginLeft: 6 }}>{t('reward.cost', { n: it.cost })}</span>}
+                        </span>
                       </div>
                       {owned ? (
                         <button
@@ -256,7 +254,9 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void }) {
                           }}
                           onClick={() => equipItem(it.id)}
                         >
-                          {equipped ? (slot === 'room' ? t('comp.inUse') : t('comp.unequip')) : t('comp.equip')}
+                          {equipped
+                            ? (slot === 'room' ? t('comp.inUse') : t('comp.unequip'))
+                            : (slot === 'room' ? t('comp.useRoom') : t('comp.equip'))}
                         </button>
                       ) : (
                         <button
@@ -283,17 +283,14 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void }) {
             <p style={{ fontSize: 13, color: 'var(--muted)' }}>{t('comp.noCrowned')}</p>
           ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              {crownedList.map((m) => {
-                const def = getMonsterDef(baseIdOf(m.id)) ?? MONSTER_DEFS[0]
-                return (
-                  <div key={m.id} style={{ width: 88, textAlign: 'center', padding: 8, borderRadius: 14, border: '1.5px solid #ffd93d', background: '#fffbe8' }}>
-                    <div style={{ width: 52, height: 52, margin: '0 auto' }}>
-                      <MonsterImage def={def} shiny={isShinyId(m.id)} />
-                    </div>
-                    <div style={{ fontSize: 11, fontWeight: 700, marginTop: 4 }}>👑 {t(def.nameKey)}</div>
+              {crownedList.map((p) => (
+                <div key={p.id} style={{ width: 88, textAlign: 'center', padding: 8, borderRadius: 14, border: '1.5px solid #ffd93d', background: '#fffbe8' }}>
+                  <div style={{ width: 56, height: 56, margin: '0 auto' }}>
+                    <img src={asset(p.image)} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
                   </div>
-                )
-              })}
+                  <div style={{ fontSize: 11, fontWeight: 700, marginTop: 4 }}>👑 {t(p.nameKey)}</div>
+                </div>
+              ))}
             </div>
           )}
         </div>

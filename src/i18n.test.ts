@@ -259,7 +259,7 @@ describe('云同步与隐私政策文案', () => {
   it('周 Boss 讨伐战文案在 zh 与 en 都成对存在', () => {
     const keys = [
       'boss.special.christmas', 'boss.homeTitle', 'boss.defeatedBadge', 'boss.hpRemain',
-      'boss.dailyCapReached', 'boss.hallTitle', 'boss.hpDetail', 'boss.eyeGuard',
+      'boss.pctDealt', 'boss.ruleHint', 'boss.dailyCapReached', 'boss.hallTitle', 'boss.hpDetail', 'boss.eyeGuard',
       'boss.dailyBreakdown', 'boss.day.mon', 'boss.day.tue', 'boss.day.wed', 'boss.day.thu',
       'boss.day.fri', 'boss.day.sat', 'boss.day.sun', 'boss.trophyWall', 'boss.statsSummary',
       'boss.noDefeats', 'boss.justDefeated', 'boss.reportTitle',
@@ -278,12 +278,14 @@ describe('云同步与隐私政策文案', () => {
       'comp.levelUpToast', 'comp.checkinXp', 'comp.crownedTag',
       'comp.tab.pick', 'comp.tab.shop', 'comp.tab.crown',
       'comp.slot.hat', 'comp.slot.aura', 'comp.slot.room',
-      'comp.buy', 'comp.equip', 'comp.unequip', 'comp.inUse', 'comp.noCrowned',
+      'comp.buy', 'comp.equip', 'comp.useRoom', 'comp.unequip', 'comp.inUse', 'comp.noCrowned',
       'comp.item.hat_santa', 'comp.item.hat_bow', 'comp.item.hat_star', 'comp.item.hat_crown',
       'comp.item.hat_glasses', 'comp.item.hat_wizard',
       'comp.item.aura_stardust', 'comp.item.aura_frost', 'comp.item.aura_rainbow', 'comp.item.aura_flame',
       'comp.item.room_candy', 'comp.item.room_starlight', 'comp.item.room_treehouse',
       'comp.item.room_coral', 'comp.item.room_christmas',
+      'comp.pet.bunny', 'comp.pet.parrot', 'comp.pet.kitty', 'comp.pet.puppy', 'comp.pet.fox',
+      'comp.pet.panda', 'comp.pet.bear', 'comp.pet.hamster', 'comp.pet.lamb',
     ]
     for (const k of keys) {
       expect(hasKey('zh', k), `zh 缺 ${k}`).toBe(true)
@@ -291,9 +293,11 @@ describe('云同步与隐私政策文案', () => {
     }
   })
 
-  it('每日轻任务、勋章第二季与圣诞欢迎贺卡文案在 zh 与 en 都成对存在', () => {
+  it('每日轻任务、勋章第二季、黑盒修复与圣诞欢迎贺卡文案在 zh 与 en 都成对存在', () => {
     const keys = [
-      'quest.title', 'quest.done', 'quest.todo', 'quest.claimStar', 'quest.claimedToast',
+      'nav.goSettings', 'home.skinNextHint', 'train.voiceOn', 'train.voiceOff',
+      'settings.debug', 'sync.syncOkDetail', 'dex.ruleHint',
+      'quest.title', 'quest.done', 'quest.todo', 'quest.todoReward', 'quest.claimStar', 'quest.claimedToast',
       'quest.openChestBtn', 'quest.chestOpenedToast', 'quest.chestDone', 'quest.chestHint',
       'quest.item.checkin', 'quest.item.accuracy', 'quest.item.combo',
       'quest.item.reaction', 'quest.item.skin', 'quest.item.challenge',

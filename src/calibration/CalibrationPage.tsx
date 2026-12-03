@@ -14,7 +14,7 @@ const CARD_ASPECT = CARD_WIDTH_MM / CARD_SHORT_MM
 /** 短边模式的参照带高度：卡片竖放比屏幕还高，只需对齐左右两边，故不画整张卡 */
 const SHORT_BAND_H = 190
 
-export function CalibrationPage() {
+export function CalibrationPage({ onBack }: { onBack?: () => void }) {
   const t = useT()
   // 可用宽度（视口宽，排除滚动条）——滑块/拖拽上限随之，杜绝溢出裁切
   const [avail, setAvail] = useState(360)
@@ -81,7 +81,14 @@ export function CalibrationPage() {
 
   return (
     <div className="fq-page fq-rise">
-      <h2 className="fq-h2">{t('calib.title')}</h2>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        {onBack && (
+          <button className="fq-btn" onClick={onBack} style={{ padding: '6px 12px', fontSize: 13 }}>
+            {t('privacy.back')}
+          </button>
+        )}
+        <h2 className="fq-h2">{t('calib.title')}</h2>
+      </div>
       <p className="fq-sub">
         {edge === 'long'
           ? t('calib.instruction', { mm: CARD_WIDTH_MM })

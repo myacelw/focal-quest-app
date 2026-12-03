@@ -68,7 +68,7 @@ export function BossCard({ onOpen }: { onOpen: () => void }) {
                 ? t('boss.defeatedBadge')
                 : t('boss.hpRemain', { remain: snap.damage.remainHp, total: snap.row.hpTarget })}
             </span>
-            <span>{pct}%</span>
+            <span>{t('boss.pctDealt', { pct })}</span>
           </div>
           <div className="fq-bar" style={{ marginTop: 4, height: 7 }}>
             <i

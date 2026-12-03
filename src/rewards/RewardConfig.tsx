@@ -119,7 +119,7 @@ export function RewardConfig() {
           value={wishTitle}
           onChange={(e) => setWishTitle(e.target.value)}
           placeholder={t('wish.addTitle')}
-          style={{ flex: '1 1 160px', padding: '8px 10px', borderRadius: 10, border: '1.5px solid var(--line)' }}
+          style={{ flex: '1 1 100%', padding: '8px 10px', borderRadius: 10, border: '1.5px solid var(--line)' }}
         />
         <div className="fq-seg" style={{ padding: 3 }}>
           <button
