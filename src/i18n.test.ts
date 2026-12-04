@@ -274,13 +274,16 @@ describe('云同步与隐私政策文案', () => {
     const keys = [
       'comp.homeCard', 'comp.homeCardHint', 'comp.greetReady', 'comp.greetDone',
       'comp.roomTitle', 'comp.empty', 'comp.levelMax', 'comp.levelProgress',
+      'comp.stage.1', 'comp.stage.2', 'comp.stage.3', 'comp.previewNow', 'comp.previewLv5', 'comp.previewLv10',
       'comp.fedTodayBtn', 'comp.feedBtn', 'comp.fedToast', 'comp.crownedToast',
       'comp.levelUpToast', 'comp.checkinXp', 'comp.crownedTag',
       'comp.tab.pick', 'comp.tab.shop', 'comp.tab.crown',
-      'comp.slot.hat', 'comp.slot.aura', 'comp.slot.room',
+      'comp.slot.hat', 'comp.slot.face', 'comp.slot.body', 'comp.slot.aura', 'comp.slot.room', 'comp.stackHint',
       'comp.buy', 'comp.equip', 'comp.useRoom', 'comp.unequip', 'comp.inUse', 'comp.noCrowned',
       'comp.item.hat_santa', 'comp.item.hat_bow', 'comp.item.hat_star', 'comp.item.hat_crown',
       'comp.item.hat_glasses', 'comp.item.hat_wizard',
+      'comp.item.face_round', 'comp.item.face_heart',
+      'comp.item.body_star', 'comp.item.body_heart', 'comp.item.body_flower', 'comp.item.body_bell',
       'comp.item.aura_stardust', 'comp.item.aura_frost', 'comp.item.aura_rainbow', 'comp.item.aura_flame',
       'comp.item.room_candy', 'comp.item.room_starlight', 'comp.item.room_treehouse',
       'comp.item.room_coral', 'comp.item.room_christmas',
@@ -296,6 +299,9 @@ describe('云同步与隐私政策文案', () => {
   it('每日轻任务、勋章第二季、黑盒修复与圣诞欢迎贺卡文案在 zh 与 en 都成对存在', () => {
     const keys = [
       'nav.goSettings', 'home.skinNextHint', 'train.voiceOn', 'train.voiceOff',
+      'train.pet.good1', 'train.pet.good2', 'train.pet.good3',
+      'train.pet.combo1', 'train.pet.combo2', 'train.pet.bond1', 'train.pet.bond2',
+      'train.pet.oops1', 'train.pet.oops2', 'train.pet.oops3',
       'settings.debug', 'sync.syncOkDetail', 'dex.ruleHint',
       'quest.title', 'quest.done', 'quest.todo', 'quest.todoReward', 'quest.claimStar', 'quest.claimedToast',
       'quest.openChestBtn', 'quest.chestOpenedToast', 'quest.chestDone', 'quest.chestHint',

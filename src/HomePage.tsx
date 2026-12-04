@@ -226,7 +226,10 @@ export function HomePage({ onStart, onOpenCalib, onOpenDex, onOpenRewards, onOpe
               <CompanionAvatar
                 pet={companion.pet}
                 hatId={companion.equip.hat}
+                faceId={companion.equip.face}
+                bodyId={companion.equip.body}
                 auraId={companion.equip.aura}
+                level={companion.progress.level}
                 size={60}
               />
             </div>

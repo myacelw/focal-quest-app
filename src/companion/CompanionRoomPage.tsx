@@ -7,7 +7,7 @@ import { playSfx } from '../training/sfx'
 import { syncBadges } from '../badges/badge-service'
 import { useT } from '../i18n'
 import { COMPANION_ITEMS, COMPANION_PETS, type CompanionEquip, type ItemSlot } from './companion-defs'
-import { MAX_LEVEL, SNACK_COST, XP_ON_SNACK, isCrownedXp, xpProgress } from './companion-math'
+import { MAX_LEVEL, SNACK_COST, XP_ON_SNACK, isCrownedXp, levelVisuals, xpProgress } from './companion-math'
 import {
   buyCompanionItem, feedDailySnack, getActiveCompanion, setActiveCompanionId, writeEquip,
   type ActiveCompanionState,
@@ -36,6 +36,7 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void; onStartTrain
   const [compMap, setCompMap] = useState<Map<string, CompanionRow>>(new Map())
   const [tab, setTab] = useState<'pick' | 'shop' | 'crown'>('pick')
   const [msg, setMsg] = useState<string | null>(null)
+  const [previewLevel, setPreviewLevel] = useState<number | null>(null)
 
   async function refresh() {
     const today = toDateStr(new Date())
@@ -92,12 +93,19 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void; onStartTrain
       next.room = itemId
     } else if (def.slot === 'hat') {
       next.hat = next.hat === itemId ? undefined : itemId
+    } else if (def.slot === 'face') {
+      next.face = next.face === itemId ? undefined : itemId
+    } else if (def.slot === 'body') {
+      next.body = next.body === itemId ? undefined : itemId
     } else if (def.slot === 'aura') {
       next.aura = next.aura === itemId ? undefined : itemId
     }
     writeEquip(next)
     void refresh()
   }
+
+  const displayLevel = previewLevel ?? state.progress.level
+  const displayStage = levelVisuals(displayLevel).stage
 
   return (
     <div className="fq-page fq-rise">
@@ -129,26 +137,61 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void; onStartTrain
           <CompanionAvatar
             pet={state.pet}
             hatId={state.equip.hat}
+            faceId={state.equip.face}
+            bodyId={state.equip.body}
             auraId={state.equip.aura}
+            level={displayLevel}
             size={156}
             interactive
           />
         </div>
-        <div style={{ fontSize: 18, fontWeight: 800, marginTop: 10 }}>
+        <div style={{ fontSize: 18, fontWeight: 800, marginTop: 14 }}>
           {t(state.pet.nameKey)}
           {state.progress.crowned && <span> 👑</span>}
         </div>
-        <div style={{ fontSize: 12, opacity: 0.85, marginTop: 4 }}>
-          {state.progress.crowned
-            ? t('comp.levelMax', { lv: MAX_LEVEL })
-            : t('comp.levelProgress', {
-                lv: state.progress.level,
-                cur: state.progress.currentInLevel,
-                need: state.progress.needInLevel,
-              })}
+        <div style={{ fontSize: 12, opacity: 0.9, marginTop: 4, fontWeight: 700 }}>
+          {t(`comp.stage.${displayStage}`)}
+          {' · '}
+          {previewLevel !== null
+            ? `Lv.${previewLevel}`
+            : state.progress.crowned
+              ? t('comp.levelMax', { lv: MAX_LEVEL })
+              : t('comp.levelProgress', {
+                  lv: state.progress.level,
+                  cur: state.progress.currentInLevel,
+                  need: state.progress.needInLevel,
+                })}
         </div>
         <div className="fq-bar" style={{ marginTop: 8, background: darkRoom ? 'rgba(255,255,255,0.22)' : 'var(--line)' }}>
           <i style={{ width: `${state.progress.pct}%` }} />
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+          {[
+            { lv: null as number | null, label: t('comp.previewNow', { lv: state.progress.level }) },
+            { lv: 5, label: t('comp.previewLv5') },
+            { lv: 10, label: t('comp.previewLv10') },
+          ].map((opt) => {
+            const on = previewLevel === opt.lv
+            return (
+              <button
+                key={String(opt.lv)}
+                onClick={() => setPreviewLevel(opt.lv)}
+                style={{
+                  padding: '3px 10px',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  borderRadius: 999,
+                  border: on ? '1.5px solid var(--violet)' : '1px solid rgba(108,75,240,0.25)',
+                  background: on ? 'var(--violet)' : 'rgba(255,255,255,0.88)',
+                  color: on ? '#fff' : 'var(--violet)',
+                  cursor: 'pointer',
+                  textShadow: 'none',
+                }}
+              >
+                {opt.label}
+              </button>
+            )
+          })}
         </div>
 
         <button
@@ -166,13 +209,13 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void; onStartTrain
 
       {/* 三标签切换 */}
       <div className="fq-seg" style={{ marginTop: 14, width: '100%', display: 'flex' }}>
-        <button className={tab === 'pick' ? 'on' : ''} style={{ flex: 1, padding: '7px 8px', fontSize: 13 }} onClick={() => setTab('pick')}>
+        <button className={tab === 'pick' ? 'on' : ''} style={{ flex: 1, padding: '7px 8px', fontSize: 13 }} onClick={() => { setPreviewLevel(null); setTab('pick') }}>
           {t('comp.tab.pick')}
         </button>
-        <button className={tab === 'shop' ? 'on' : ''} style={{ flex: 1, padding: '7px 8px', fontSize: 13 }} onClick={() => setTab('shop')}>
+        <button className={tab === 'shop' ? 'on' : ''} style={{ flex: 1, padding: '7px 8px', fontSize: 13 }} onClick={() => { setPreviewLevel(null); setTab('shop') }}>
           {t('comp.tab.shop')}
         </button>
-        <button className={tab === 'crown' ? 'on' : ''} style={{ flex: 1, padding: '7px 8px', fontSize: 13 }} onClick={() => setTab('crown')}>
+        <button className={tab === 'crown' ? 'on' : ''} style={{ flex: 1, padding: '7px 8px', fontSize: 13 }} onClick={() => { setPreviewLevel(null); setTab('crown') }}>
           {t('comp.tab.crown', { n: crownedList.length })}
         </button>
       </div>
@@ -182,11 +225,13 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void; onStartTrain
           {COMPANION_PETS.map((p) => {
             const c = compMap.get(p.id)
             const prog = xpProgress(c?.xp ?? 0)
+            const stage = levelVisuals(prog.level).stage
+            const stageIcon = stage === 3 ? '👑' : stage === 2 ? '🪽' : '🌱'
             const isActive = p.id === state.monsterId
             return (
               <button
                 key={p.id}
-                onClick={() => { setMsg(null); setActiveCompanionId(p.id); void refresh() }}
+                onClick={() => { setMsg(null); setPreviewLevel(null); setActiveCompanionId(p.id); void refresh() }}
                 className="fq-card"
                 style={{
                   padding: '10px 6px',
@@ -208,7 +253,7 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void; onStartTrain
                 <div style={{ fontSize: 12, fontWeight: 700, marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {t(p.nameKey)}
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--violet)', fontWeight: 700 }}>Lv.{prog.level}</div>
+                <div style={{ fontSize: 11, color: 'var(--violet)', fontWeight: 700 }}>{stageIcon} Lv.{prog.level}</div>
               </button>
             )
           })}
@@ -217,7 +262,10 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void; onStartTrain
 
       {tab === 'shop' && (
         <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {(['hat', 'aura', 'room'] as ItemSlot[]).map((slot) => (
+          <div style={{ fontSize: 12, color: 'var(--violet)', background: '#f5f0ff', padding: '8px 12px', borderRadius: 12, fontWeight: 600 }}>
+            {t('comp.stackHint')}
+          </div>
+          {(['hat', 'face', 'body', 'aura', 'room'] as ItemSlot[]).map((slot) => (
             <div key={slot} className="fq-card">
               <div className="fq-card-title">{t(`comp.slot.${slot}`)}</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -225,16 +273,18 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void; onStartTrain
                   const owned = state.ownedItems.has(it.id)
                   const equipped =
                     (slot === 'hat' && state.equip.hat === it.id)
+                    || (slot === 'face' && state.equip.face === it.id)
+                    || (slot === 'body' && state.equip.body === it.id)
                     || (slot === 'aura' && state.equip.aura === it.id)
                     || (slot === 'room' && state.equip.room === it.id)
                   const canBuy = available >= it.cost
                   return (
                     <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                       <div style={{ fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                        {slot === 'hat' ? (
-                          <img src={asset(`/companion/hats/${it.id}.webp`)} alt="" style={{ width: 32, height: 32, objectFit: 'contain', flexShrink: 0 }} />
-                        ) : slot === 'room' ? (
-                          <img src={asset(`/companion/rooms/${it.id}.webp`)} alt="" style={{ width: 46, height: 26, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--line)', flexShrink: 0 }} />
+                        {slot === 'room' && it.image ? (
+                          <img src={asset(it.image)} alt="" style={{ width: 46, height: 26, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--line)', flexShrink: 0 }} />
+                        ) : it.image ? (
+                          <img src={asset(it.image)} alt="" style={{ width: 32, height: 32, objectFit: 'contain', flexShrink: 0 }} />
                         ) : (
                           <span style={{ width: 32, textAlign: 'center', fontSize: 18, flexShrink: 0 }}>{it.icon}</span>
                         )}

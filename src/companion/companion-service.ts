@@ -15,14 +15,25 @@ import {
 export const COMPANION_ACTIVE_KEY = 'fzp.companionActive'
 export const COMPANION_EQUIP_KEY = 'fzp.companionEquip'
 
+function validSlotId(id: unknown, slot: 'hat' | 'face' | 'body' | 'aura'): string | undefined {
+  return typeof id === 'string' && getCompanionItem(id)?.slot === slot ? id : undefined
+}
+
 export function readEquip(): CompanionEquip {
   const raw = lsGet(COMPANION_EQUIP_KEY)
   if (!raw) return { ...DEFAULT_EQUIP }
   try {
     const parsed = JSON.parse(raw) as Partial<CompanionEquip>
+    // 平滑迁移旧版：{ hat: 'hat-glasses' } 自动挪进新槽位 face
+    const legacyFaceFromHat =
+      typeof parsed.hat === 'string' && getCompanionItem(parsed.hat)?.slot === 'face'
+        ? parsed.hat
+        : undefined
     return {
-      hat: typeof parsed.hat === 'string' ? parsed.hat : undefined,
-      aura: typeof parsed.aura === 'string' ? parsed.aura : undefined,
+      hat: validSlotId(parsed.hat, 'hat'),
+      face: validSlotId(parsed.face, 'face') ?? legacyFaceFromHat,
+      body: validSlotId(parsed.body, 'body'),
+      aura: validSlotId(parsed.aura, 'aura'),
       room: typeof parsed.room === 'string' && getCompanionItem(parsed.room)?.slot === 'room'
         ? parsed.room
         : DEFAULT_EQUIP.room,
@@ -74,6 +85,8 @@ export async function getActiveCompanion(todayStr: string): Promise<ActiveCompan
   const rawEquip = readEquip()
   const equip: CompanionEquip = {
     hat: rawEquip.hat && ownedItems.has(rawEquip.hat) ? rawEquip.hat : undefined,
+    face: rawEquip.face && ownedItems.has(rawEquip.face) ? rawEquip.face : undefined,
+    body: rawEquip.body && ownedItems.has(rawEquip.body) ? rawEquip.body : undefined,
     aura: rawEquip.aura && ownedItems.has(rawEquip.aura) ? rawEquip.aura : undefined,
     room: ownedItems.has(rawEquip.room) ? rawEquip.room : DEFAULT_EQUIP.room,
   }

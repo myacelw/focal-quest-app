@@ -3,7 +3,7 @@ import { db } from '../data/db'
 import { MAX_XP, SNACK_COST, XP_ON_SNACK } from './companion-math'
 import {
   buyCompanionItem, feedDailySnack, getActiveCompanion, grantCompanionXp,
-  grantGiftItem, listCrownedBaseIds, setActiveCompanionId,
+  grantGiftItem, listCrownedBaseIds, readEquip, setActiveCompanionId, writeEquip,
 } from './companion-service'
 
 vi.mock('../data/api', () => ({
@@ -86,5 +86,47 @@ describe('companion-service', () => {
 
     expect(await grantGiftItem('hat-santa', 500)).toBe(true)
     expect(await grantGiftItem('hat-santa', 600)).toBe(false)
+  })
+
+  it('支持 hat/face/body/aura/room 五槽位同时佩戴，且旧版 hat-glasses 自动迁移至 face', async () => {
+    writeEquip({
+      hat: 'hat-crown',
+      face: 'face-heart',
+      body: 'body-star',
+      aura: 'aura-stardust',
+      room: 'room-coral',
+    })
+    expect(readEquip()).toEqual({
+      hat: 'hat-crown',
+      face: 'face-heart',
+      body: 'body-star',
+      aura: 'aura-stardust',
+      room: 'room-coral',
+    })
+
+    // 模拟旧版 localStorage：hat-glasses 存在 hat 里
+    localStorage.setItem('fzp.companionEquip', JSON.stringify({ hat: 'hat-glasses', room: 'room-candy' }))
+    expect(readEquip()).toEqual({
+      hat: undefined,
+      face: 'hat-glasses',
+      body: undefined,
+      aura: undefined,
+      room: 'room-candy',
+    })
+
+    // 购买并拉取激活状态：帽子 + 脸饰 + 胸针同时生效
+    await db.checkins.put({ date: '2026-12-25', streak: 1, dailyPoints: 10000, totalPoints: 10000 })
+    await grantGiftItem('hat-santa', 100)
+    await buyCompanionItem('face-round', 200)
+    await buyCompanionItem('body-bell', 300)
+    writeEquip({ hat: 'hat-santa', face: 'face-round', body: 'body-bell', room: 'room-candy' })
+    const active = await getActiveCompanion('2026-12-25')
+    expect(active.equip).toEqual({
+      hat: 'hat-santa',
+      face: 'face-round',
+      body: 'body-bell',
+      aura: undefined,
+      room: 'room-candy',
+    })
   })
 })

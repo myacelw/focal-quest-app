@@ -32,9 +32,13 @@ import { MonsterImage } from '../dex/MonsterImage'
 import { readPxPerMm } from '../calibration/px-per-mm'
 import { getBossSnapshot, type BossSnapshot } from '../boss/boss-service'
 import { COMPANION_PETS, getCompanionPet, type CompanionPetDef } from '../companion/companion-defs'
-import { grantCompanionXp, readEquip, resolveActiveCompanionId, type GrantXpResult } from '../companion/companion-service'
+import {
+  getActiveCompanion, grantCompanionXp, readEquip, resolveActiveCompanionId,
+  type ActiveCompanionState, type GrantXpResult,
+} from '../companion/companion-service'
 import { XP_ON_CHECKIN, xpProgress } from '../companion/companion-math'
 import { CompanionAvatar } from '../companion/CompanionAvatar'
+import { TrainingCompanionBuddy, type PetReaction } from '../companion/TrainingCompanionBuddy'
 import { recordQuestSignal } from '../quests/quest-engine'
 
 const TRANSITION_MS = 900
@@ -79,8 +83,10 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
   const [optoDecision, setOptoDecision] = useState<AdjustDecision>({ action: 'none' })
   const [bossReport, setBossReport] = useState<BossSnapshot | null>(null)
   const [companionReport, setCompanionReport] = useState<{
-    pet: CompanionPetDef; xp: GrantXpResult; hatId?: string; auraId?: string
+    pet: CompanionPetDef; xp: GrantXpResult; hatId?: string; faceId?: string; bodyId?: string; auraId?: string
   } | null>(null)
+  const [activeComp, setActiveComp] = useState<ActiveCompanionState | null>(null)
+  const [petReaction, setPetReaction] = useState<PetReaction>({ kind: 'idle', key: 0 })
 
   const t = useT()
   const pxPerMm = readPxPerMm()
@@ -116,6 +122,7 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
   // beginSession 是普通函数，闭包里的 voskStatus 可能是旧值，用 ref 读当下真值
   const voskStatusRef = useRef<'idle' | 'loading' | 'ready' | 'failed'>('idle')
   const handleAnswerRef = useRef<(d: Direction) => void>(() => {})
+  const petTimerRef = useRef<number | null>(null)
 
   useEffect(() => { sessionRef.current = session }, [session])
   useEffect(() => { setMuted(muted) }, [muted])
@@ -185,16 +192,21 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
     })
   }, [session.phase, session.eye, session.answered, session.correct, session.flips, session.elapsedSec])
 
-  useEffect(() => () => { voskRef.current?.stop() }, [])
+  useEffect(() => () => {
+    voskRef.current?.stop()
+    if (petTimerRef.current !== null) window.clearTimeout(petTimerRef.current)
+  }, [])
 
   // 记录每个视标出现的时刻，用于算"看清→答对"的反应时间（调节速度的直接指标）
   useEffect(() => {
     if (session.phase === 'showing') targetShownAtRef.current = Date.now()
   }, [session.phase, session.target, session.flips])
 
-  // 读累计积分用于皮肤解锁判定（只读不打卡）
+  // 读累计积分用于皮肤解锁判定 + 当前出战搭档（伴随动画）
   useEffect(() => {
-    void getHomeStats(toDateStr(new Date())).then((s) => setTotalPoints(s.totalPoints))
+    const today = toDateStr(new Date())
+    void getHomeStats(today).then((s) => setTotalPoints(s.totalPoints))
+    void getActiveCompanion(today).then(setActiveComp)
   }, [])
 
   // 进入准备阶段后自动开始（留 1.5s 遮眼时间），免去再点一次"开始"
@@ -216,11 +228,18 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
     }
     playSfx(s.isEgg && right ? 'egg' : right ? 'correct' : 'wrong')
     seqRef.current += 1
+    let reactKind: PetReaction['kind'] = 'wrong'
     if (right) {
       const nextStreak = s.correctStreak + 1
       if (nextStreak > maxComboRef.current) maxComboRef.current = nextStreak
       if (nextStreak >= 3) setComboFx({ n: nextStreak, key: seqRef.current })
+      reactKind = (s.isEgg || nextStreak >= 3) ? 'combo' : 'correct'
     }
+    setPetReaction({ kind: reactKind, key: seqRef.current })
+    if (petTimerRef.current !== null) window.clearTimeout(petTimerRef.current)
+    petTimerRef.current = window.setTimeout(() => {
+      setPetReaction((cur) => ({ kind: 'idle', key: cur.key }))
+    }, 950)
     setLastAnswer({ dir, correct: right, seq: seqRef.current })
     setSession(answer(s, dir))
     // 彩蛋答对触发捕获：触发瞬间抽定并落库，正式揭晓在结算页开箱区。
@@ -310,10 +329,19 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
     }
   }
 
+  function triggerPetReset() {
+    if (petTimerRef.current !== null) {
+      window.clearTimeout(petTimerRef.current)
+      petTimerRef.current = null
+    }
+    setPetReaction({ kind: 'idle', key: 0 })
+  }
+
   function beginSession() {
     // 立即出视标（触控就能玩），vosk 后台异步加载——不让用户干等 42MB 模型
     savedRef.current = false
     setComboFx(null)
+    triggerPetReset()
     // 左眼节 = 一轮的开始：此刻定下本轮日期（换右眼时不刷新，否则又会跨零点裂成两天）
     if (sessionRef.current.eye === 'left') roundDateRef.current = toDateStr(new Date())
     sumReactionRef.current = 0
@@ -331,6 +359,7 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
     if (session.eye === 'left') {
       savedRef.current = false
       setComboFx(null)
+      triggerPetReset()
       setSession(createSession('right', readDurationSec()))
       return
     }
@@ -385,6 +414,8 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
           pet: getCompanionPet(compId) ?? COMPANION_PETS[0],
           xp: xpRes,
           hatId: eq.hat,
+          faceId: eq.face,
+          bodyId: eq.body,
           auraId: eq.aura,
         })
         compCrowned = xpRes.justCrowned
@@ -602,7 +633,21 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
           justifyContent: 'center',
         }}
       >
-        <div style={{ fontSize: 56 }}>👁️</div>
+        {activeComp ? (
+          <div style={{ margin: '0 auto 6px' }}>
+            <CompanionAvatar
+              pet={activeComp.pet}
+              hatId={activeComp.equip.hat}
+              faceId={activeComp.equip.face}
+              bodyId={activeComp.equip.body}
+              auraId={activeComp.equip.aura}
+              level={activeComp.progress.level}
+              size={92}
+            />
+          </div>
+        ) : (
+          <div style={{ fontSize: 56 }}>👁️</div>
+        )}
         <h2 style={{ fontSize: 24, fontWeight: 800, marginTop: 10 }}>{t('train.ready')}</h2>
         <div
           className="fq-card"
@@ -620,7 +665,19 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
   if (session.phase === 'finished') {
     return (
       <div style={{ maxWidth: 420, margin: '0 auto', padding: '40px 20px', textAlign: 'center' }}>
-        <div style={{ fontSize: 50 }}>🎊</div>
+        {activeComp ? (
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
+            <TrainingCompanionBuddy
+              pet={activeComp.pet}
+              equip={activeComp.equip}
+              reaction={{ kind: 'combo', key: 1 }}
+              level={activeComp.progress.level}
+              size={90}
+            />
+          </div>
+        ) : (
+          <div style={{ fontSize: 50 }}>🎊</div>
+        )}
         <h2 style={{ fontSize: 22, fontWeight: 800, marginTop: 6 }}>
           {t('train.sessionDone', { eye: session.eye === 'left' ? t('train.eyeLeftShort') : t('train.eyeRightShort') })}
         </h2>
@@ -757,9 +814,21 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
             </div>
           </div>
         )}
+        {activeComp && (
+          <div className="fzp-train-buddy-compact" aria-hidden>
+            <TrainingCompanionBuddy
+              pet={activeComp.pet}
+              equip={activeComp.equip}
+              reaction={petReaction}
+              level={activeComp.progress.level}
+              size={62}
+              compact
+            />
+          </div>
+        )}
       </div>
 
-      {/* 宽屏：语音提示在方向盘左侧（不占整行）。手机窄屏：CSS 改成方向盘上方整行居中 */}
+      {/* 宽屏：语音提示在方向盘左侧，右列放动态陪练伙伴。手机窄屏：CSS 把提示移到上方并隐藏右列 */}
       <div className="fzp-answer">
         <span className="fzp-voice-hint">{voskHint}</span>
         {/* 上下左右按方位摆，与视标 E 朝向一一对应，"朝哪开点哪" */}
@@ -777,7 +846,19 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
           ))}
           <div className="fq-dpad-hub" style={{ gridColumn: 2, gridRow: 2 }}><i /></div>
         </div>
-        <span className="fzp-answer-spacer" aria-hidden />
+        {activeComp ? (
+          <div className="fzp-train-buddy-wide" aria-hidden>
+            <TrainingCompanionBuddy
+              pet={activeComp.pet}
+              equip={activeComp.equip}
+              reaction={petReaction}
+              level={activeComp.progress.level}
+              size={98}
+            />
+          </div>
+        ) : (
+          <span className="fzp-answer-spacer" aria-hidden />
+        )}
       </div>
 
       {paused && (
@@ -951,7 +1032,7 @@ function BossReportCard({ snap }: { snap: BossSnapshot | null }) {
 function CompanionReportCard({
   report,
 }: {
-  report: { pet: CompanionPetDef; xp: GrantXpResult; hatId?: string; auraId?: string } | null
+  report: { pet: CompanionPetDef; xp: GrantXpResult; hatId?: string; faceId?: string; bodyId?: string; auraId?: string } | null
 }) {
   const t = useT()
   if (!report) return null
@@ -970,7 +1051,15 @@ function CompanionReportCard({
       }}
     >
       <div style={{ flexShrink: 0 }}>
-        <CompanionAvatar pet={report.pet} hatId={report.hatId} auraId={report.auraId} size={56} />
+        <CompanionAvatar
+          pet={report.pet}
+          hatId={report.hatId}
+          faceId={report.faceId}
+          bodyId={report.bodyId}
+          auraId={report.auraId}
+          level={prog.level}
+          size={56}
+        />
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: report.xp.justCrowned ? '#c97a00' : 'var(--ink)' }}>
