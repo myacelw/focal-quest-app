@@ -273,7 +273,7 @@ describe('云同步与隐私政策文案', () => {
   it('训练搭档与伙伴小屋文案在 zh 与 en 都成对存在', () => {
     const keys = [
       'comp.homeCard', 'comp.homeCardHint', 'comp.greetReady', 'comp.greetDone',
-      'comp.roomTitle', 'comp.empty', 'comp.levelMax', 'comp.levelProgress',
+      'comp.roomTitle', 'comp.goTrain', 'comp.levelMax', 'comp.levelProgress',
       'comp.stage.1', 'comp.stage.2', 'comp.stage.3', 'comp.previewNow', 'comp.previewLv5', 'comp.previewLv10',
       'comp.fedTodayBtn', 'comp.feedBtn', 'comp.fedToast', 'comp.crownedToast',
       'comp.levelUpToast', 'comp.checkinXp', 'comp.crownedTag',
@@ -294,6 +294,8 @@ describe('云同步与隐私政策文案', () => {
       expect(hasKey('zh', k), `zh 缺 ${k}`).toBe(true)
       expect(hasKey('en', k), `en 缺 ${k}`).toBe(true)
     }
+    expect(hasKey('zh', 'comp.empty'), 'comp.empty 应已删除').toBe(false)
+    expect(hasKey('en', 'comp.empty'), 'comp.empty 应已删除').toBe(false)
   })
 
   it('每日轻任务、勋章第二季、黑盒修复与圣诞欢迎贺卡文案在 zh 与 en 都成对存在', () => {
@@ -312,6 +314,7 @@ describe('云同步与隐私政策文案', () => {
       'unit.boss', 'unit.week', 'unit.companion', 'unit.chest',
       's2welcome.title', 's2welcome.sub',
       's2welcome.f1', 's2welcome.f2', 's2welcome.f3', 's2welcome.f4', 's2welcome.f5', 's2welcome.cta',
+      's2welcome.claimedHint', 's2welcome.goRoom', 's2welcome.later',
       ...BADGES_S2.map((b) => `badge.${b.id}`),
     ]
     for (const k of keys) {

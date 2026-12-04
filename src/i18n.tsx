@@ -751,7 +751,7 @@ const ZH: Dict = {
   'comp.greetReady': '我准备好了，今天一起练眼睛吧！',
   'comp.greetDone': '今天练得超棒！点我回小屋看看～',
   'comp.roomTitle': '🐾 伙伴小屋',
-  'comp.empty': '先完成一次训练打卡（每日首轮必得 1 只怪兽），捕获第一只怪兽后再来挑搭档吧！',
+  'comp.goTrain': '🎯 带它去训练',
   'comp.levelMax': 'Lv.{lv} · 👑 羁绊已满级',
   'comp.levelProgress': 'Lv.{lv} · 亲密度 {cur}/{need}',
   'comp.stage.1': '🌱 幼年期',
@@ -873,6 +873,9 @@ const ZH: Dict = {
   's2welcome.f4': '🎁 愿望扭蛋机：用积分抽爸妈准备的惊喜愿望盲盒',
   's2welcome.f5': '🏅 勋章第二季：24 枚大师篇新勋章等你来点亮',
   's2welcome.cta': '🎅 领取限定圣诞帽（进伙伴小屋查看），开启第二季！',
+  's2welcome.claimedHint': '🎅 圣诞帽已放进伙伴小屋的头饰栏啦！',
+  's2welcome.goRoom': '🐾 去伙伴小屋戴上看看',
+  's2welcome.later': '先回首页',
 }
 
 const EN: Dict = {
@@ -1541,7 +1544,7 @@ const EN: Dict = {
   'comp.greetReady': "I'm ready — let's train our eyes together!",
   'comp.greetDone': 'Great training today! Tap to visit our room~',
   'comp.roomTitle': '🐾 Partner Room',
-  'comp.empty': 'Finish one training check-in (guaranteed 1 monster) to catch your first partner!',
+  'comp.goTrain': '🎯 Train Together',
   'comp.levelMax': 'Lv.{lv} · 👑 Max Bond',
   'comp.levelProgress': 'Lv.{lv} · Bond {cur}/{need}',
   'comp.stage.1': '🌱 Baby Stage',
@@ -1663,6 +1666,9 @@ const EN: Dict = {
   's2welcome.f4': '🎁 Wish Gacha: Spin points for surprise real-world wishes',
   's2welcome.f5': '🏅 Season 2 Badges: 24 brand-new Master badges to unlock',
   's2welcome.cta': '🎅 Claim Santa Hat (in Partner Room) & Start Season 2!',
+  's2welcome.claimedHint': '🎅 The Santa Hat is now in your Partner Room hats!',
+  's2welcome.goRoom': '🐾 Try It On in Partner Room',
+  's2welcome.later': 'Back to Home',
 }
 
 const DICT: Record<Lang, Dict> = { zh: ZH, en: EN }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { RewardRow, RedemptionRow, WishRow } from '../data/db'
 import { listRewards, getAvailablePoints, requestRedemption, listRedemptions, cancelRedemption } from './rewards-service'
@@ -15,6 +15,7 @@ export function RewardsPage({ onBack, onOpenSettings }: { onBack?: () => void; o
   const [wishes, setWishes] = useState<WishRow[]>([])
   const [showPool, setShowPool] = useState(false)
   const [spinning, setSpinning] = useState(false)
+  const spinningRef = useRef(false)
   const [wonWish, setWonWish] = useState<WishRow | null>(null)
 
   const wishCost = readWishCost()
@@ -36,15 +37,20 @@ export function RewardsPage({ onBack, onOpenSettings }: { onBack?: () => void; o
   }
 
   async function onSpin() {
-    if (spinning || wishes.length === 0 || available < wishCost) return
+    if (spinningRef.current || spinning || wishes.length === 0 || available < wishCost) return
+    spinningRef.current = true
     setSpinning(true)
-    await new Promise((r) => setTimeout(r, 450))
-    const res = await spinWishGacha()
-    setSpinning(false)
-    if (res.ok) {
-      playSfx(res.wish.tier === 'rare' ? 'shiny' : 'badge')
-      setWonWish(res.wish)
-      await refresh()
+    try {
+      await new Promise((r) => setTimeout(r, 450))
+      const res = await spinWishGacha()
+      if (res.ok) {
+        playSfx(res.wish.tier === 'rare' ? 'shiny' : 'badge')
+        setWonWish(res.wish)
+        await refresh()
+      }
+    } finally {
+      spinningRef.current = false
+      setSpinning(false)
     }
   }
 

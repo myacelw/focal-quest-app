@@ -1,4 +1,4 @@
-import { db, type BossWeekRow } from '../data/db'
+import { db, type BossWeekRow, type SessionRow } from '../data/db'
 import { pushBoss } from '../data/api'
 import { addDays } from '../data/date-utils'
 import { getMonsterDef, MONSTER_DEFS, type MonsterDef } from '../dex/monster-defs'
@@ -16,10 +16,14 @@ export interface BossSnapshot {
 }
 
 /** 确保本周 Boss 记录存在；若在云同步拉取历史前缓存了默认血量，同步后未击败的本周 Boss 自动重算修正 */
-export async function ensureCurrentBoss(todayStr: string, now = Date.now()): Promise<BossWeekRow> {
+export async function ensureCurrentBoss(
+  todayStr: string,
+  now = Date.now(),
+  preloadedSessions?: SessionRow[],
+): Promise<BossWeekRow> {
   const weekKey = weekKeyOf(todayStr)
   const existing = await db.bossWeeks.get(weekKey)
-  const sessions = await db.sessions.toArray()
+  const sessions = preloadedSessions ?? await db.sessions.toArray()
   const mon = mondayOfWeek(todayStr)
   const start = addDays(mon, -14)
   const hasPriorSamples = sessions.some((s) => s.correct > 0 && s.date >= start && s.date < mon)
@@ -48,8 +52,8 @@ export async function ensureCurrentBoss(todayStr: string, now = Date.now()): Pro
 
 /** 获取本周 Boss 实时快照；若刚好满足击破条件且未落库 defeatedAt，自动写入并推云 */
 export async function getBossSnapshot(todayStr: string, now = Date.now()): Promise<BossSnapshot> {
-  let row = await ensureCurrentBoss(todayStr, now)
   const sessions = await db.sessions.toArray()
+  let row = await ensureCurrentBoss(todayStr, now, sessions)
   const damage = computeWeekDamage(sessions, row.weekKey, row.hpTarget, todayStr)
   let justDefeated = false
 

@@ -88,7 +88,10 @@ export function App() {
         <Onboarding onDone={() => { lsSet('fzp.onboarded', '1'); setShowOnboard(false) }} />
       )}
       {!showOnboard && showS2Welcome && (
-        <Season2WelcomeModal onDone={() => { lsSet('fzp.s2WelcomeSeen', '1'); setShowS2Welcome(false) }} />
+        <Season2WelcomeModal
+          onDone={() => { lsSet('fzp.s2WelcomeSeen', '1'); setShowS2Welcome(false) }}
+          onOpenCompanion={() => setView('companion')}
+        />
       )}
       <nav className="fq-nav">
         {NAV.map((n) => (

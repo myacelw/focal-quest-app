@@ -28,13 +28,25 @@ export async function seedDefaultWishes(
   presets: readonly { title: string; tier: WishTier }[],
   now = Date.now(),
 ): Promise<WishRow[]> {
-  const saved: WishRow[] = []
-  for (let i = 0; i < presets.length; i++) {
-    // 错开 1ms 保证每条自增记录的 createdAt 自然键唯一，不撞同步 uuid
-    const row: WishRow = { title: presets[i].title, tier: presets[i].tier, active: true, createdAt: now + i }
-    const id = await db.wishes.add(row)
-    saved.push({ ...row, id })
-  }
+  const saved = await db.transaction('rw', db.wishes, async () => {
+    const existing = await db.wishes.toArray()
+    const seen = new Set(existing.filter((w) => w.active).map((w) => w.title))
+    const inserted: WishRow[] = []
+    for (let i = 0; i < presets.length; i++) {
+      if (seen.has(presets[i].title)) continue
+      seen.add(presets[i].title)
+      // 错开 1ms 保证每条自增记录的 createdAt 自然键唯一，不撞同步 uuid
+      const row: WishRow = {
+        title: presets[i].title,
+        tier: presets[i].tier,
+        active: true,
+        createdAt: now + inserted.length,
+      }
+      const id = await db.wishes.add(row)
+      inserted.push({ ...row, id })
+    }
+    return inserted
+  })
   if (saved.length > 0) pushWishes(saved)
   return saved
 }

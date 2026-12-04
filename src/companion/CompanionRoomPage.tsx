@@ -29,7 +29,7 @@ function roomStyle(roomId: string): { image: string; border: string; dark: boole
   }
 }
 
-export function CompanionRoomPage({ onBack }: { onBack: () => void; onStartTrain?: () => void }) {
+export function CompanionRoomPage({ onBack, onStartTrain }: { onBack: () => void; onStartTrain?: () => void }) {
   const t = useT()
   const [state, setState] = useState<ActiveCompanionState | undefined>(undefined)
   const [available, setAvailable] = useState(0)
@@ -106,6 +106,7 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void; onStartTrain
 
   const displayLevel = previewLevel ?? state.progress.level
   const displayStage = levelVisuals(displayLevel).stage
+  const displayPct = previewLevel !== null ? 100 : state.progress.pct
 
   return (
     <div className="fq-page fq-rise">
@@ -163,7 +164,7 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void; onStartTrain
                 })}
         </div>
         <div className="fq-bar" style={{ marginTop: 8, background: darkRoom ? 'rgba(255,255,255,0.22)' : 'var(--line)' }}>
-          <i style={{ width: `${state.progress.pct}%` }} />
+          <i style={{ width: `${displayPct}%` }} />
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
           {[
@@ -204,6 +205,15 @@ export function CompanionRoomPage({ onBack }: { onBack: () => void; onStartTrain
             ? t('comp.fedTodayBtn')
             : t('comp.feedBtn', { cost: SNACK_COST, xp: XP_ON_SNACK })}
         </button>
+        {onStartTrain && (
+          <button
+            className="fq-btn"
+            onClick={onStartTrain}
+            style={{ width: '100%', marginTop: 8, fontSize: 13 }}
+          >
+            {t('comp.goTrain')}
+          </button>
+        )}
         {msg && <div style={{ fontSize: 12, fontWeight: 700, marginTop: 8, color: darkRoom ? '#ffd93d' : 'var(--violet)' }}>{msg}</div>}
       </div>
 

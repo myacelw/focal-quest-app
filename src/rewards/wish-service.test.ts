@@ -45,6 +45,23 @@ describe('wish-service', () => {
     expect(seeded.map((x) => x.createdAt)).toEqual([1000, 1001])
   })
 
+  it('seedDefaultWishes 重复与并发调用不去重写入重复激活愿望', async () => {
+    const presets = [
+      { title: 'A', tier: 'common' as const },
+      { title: 'B', tier: 'rare' as const },
+    ]
+    const [first, second] = await Promise.all([
+      seedDefaultWishes(presets, 1000),
+      seedDefaultWishes(presets, 2000),
+    ])
+    expect(first.length + second.length).toBe(2)
+    expect((await listWishes()).map((x) => x.title)).toEqual(['A', 'B'])
+
+    const third = await seedDefaultWishes([...presets, { title: 'C', tier: 'common' as const }], 3000)
+    expect(third.map((x) => x.title)).toEqual(['C'])
+    expect((await listWishes()).map((x) => x.title)).toEqual(['A', 'B', 'C'])
+  })
+
   it('奖池为空时返回 empty，不扣分', async () => {
     await db.checkins.put({ date: '2026-12-01', streak: 1, dailyPoints: 5000, totalPoints: 5000 })
     expect(await spinWishGacha(1000, 0.2)).toEqual({ ok: false, reason: 'empty' })

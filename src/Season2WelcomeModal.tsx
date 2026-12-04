@@ -7,16 +7,27 @@ import { useT } from './i18n'
  * 圣诞第二季上线欢迎贺卡（仅对老用户或完成新手引导后的用户弹出一次）：
  * 赠送免费限定「🎅 圣诞帽」搭档装扮 + 速览 5 大新玩法。
  */
-export function Season2WelcomeModal({ onDone }: { onDone: () => void }) {
+export function Season2WelcomeModal({
+  onDone,
+  onOpenCompanion,
+}: {
+  onDone: () => void
+  onOpenCompanion?: () => void
+}) {
   const t = useT()
   const [busy, setBusy] = useState(false)
+  const [claimed, setClaimed] = useState(false)
 
   async function onClaim() {
-    if (busy) return
+    if (busy || claimed) return
     setBusy(true)
-    await grantGiftItem('hat-santa')
-    playSfx('shiny')
-    onDone()
+    try {
+      await grantGiftItem('hat-santa')
+      playSfx('shiny')
+      setClaimed(true)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -69,14 +80,38 @@ export function Season2WelcomeModal({ onDone }: { onDone: () => void }) {
           <div>{t('s2welcome.f5')}</div>
         </div>
 
-        <button
-          className="fq-cta coral"
-          disabled={busy}
-          onClick={() => void onClaim()}
-          style={{ width: '100%', marginTop: 16, fontSize: 15 }}
-        >
-          {t('s2welcome.cta')}
-        </button>
+        {!claimed ? (
+          <button
+            className="fq-cta coral"
+            disabled={busy}
+            onClick={() => void onClaim()}
+            style={{ width: '100%', marginTop: 16, fontSize: 15 }}
+          >
+            {t('s2welcome.cta')}
+          </button>
+        ) : (
+          <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--violet)' }}>
+              {t('s2welcome.claimedHint')}
+            </div>
+            {onOpenCompanion && (
+              <button
+                className="fq-cta coral"
+                onClick={() => { onDone(); onOpenCompanion() }}
+                style={{ width: '100%', fontSize: 15 }}
+              >
+                {t('s2welcome.goRoom')}
+              </button>
+            )}
+            <button
+              className="fq-btn"
+              onClick={onDone}
+              style={{ width: '100%', fontSize: 13 }}
+            >
+              {t('s2welcome.later')}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
