@@ -107,6 +107,7 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
   const pausedRef = useRef(false)
   // beginSession 是普通函数，闭包里的 voskStatus 可能是旧值，用 ref 读当下真值
   const voskStatusRef = useRef<VoiceStatus>('idle')
+  const mountedRef = useRef(true)
   const handleAnswerRef = useRef<(d: Direction) => void>(() => {})
 
   useEffect(() => { sessionRef.current = session }, [session])
@@ -169,7 +170,14 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
     })
   }, [session.phase, session.eye, session.answered, session.correct, session.flips, session.elapsedSec])
 
-  useEffect(() => () => { voskRef.current?.stop() }, [])
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      voskRef.current?.stop()
+      voskRef.current = null
+    }
+  }, [])
 
   // 记录每个视标出现的时刻，用于算"看清→答对"的反应时间（调节速度的直接指标）
   useEffect(() => {
@@ -292,12 +300,17 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
       onProgress: (n, total) => setVoiceProgress({ n, total }),
     })
       .then((c) => {
-        voskRef.current = c
         noteLoadSettled(true)
+        if (!mountedRef.current) {
+          c.stop()
+          return
+        }
+        voskRef.current = c
         setVoskStatus('ready')
       })
       .catch(() => {
         noteLoadSettled(false)
+        if (!mountedRef.current) return
         setVoskStatus('failed') // 语音起不来不阻塞，触控兜底仍可用
       })
   }

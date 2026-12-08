@@ -1,5 +1,6 @@
 import { makeVoskStarter, type VoskController } from './vosk-single'
 import { makeUtteranceGate } from './utterance-gate'
+import { purgeVoskIdbfs } from './vosk-idbfs'
 
 export type { VoskController }
 
@@ -54,6 +55,50 @@ async function resolveModelUrl(
   return { url, revoke: () => URL.revokeObjectURL(url) }
 }
 
+type ModelLike = {
+  on(event: 'load' | 'error', listener: (message: any) => void): void
+  terminate(): void
+}
+
+/**
+ * 绕开 vosk-browser 自带的 `createModel`：它只监听 `'load'` 不监听 `'error'`，
+ * Worker 内部若报错（如存储配额满、解压失败）Promise 会永久挂起、界面一直卡在「语音加载中…」。
+ * 这里同时监听 `'load'` 和 `'error'`，失败时立即 `terminate()` 释放 Worker。
+ */
+function loadVoskModel<M extends ModelLike>(
+  ModelCtor: new (modelUrl: string, logLevel?: number) => M,
+  modelUrl: string,
+): Promise<M> {
+  return new Promise<M>((resolve, reject) => {
+    const model = new ModelCtor(modelUrl)
+    let settled = false
+    model.on('load', (message) => {
+      if (settled) return
+      settled = true
+      if (message?.event === 'load' && message.result) {
+        resolve(model)
+      } else {
+        try {
+          model.terminate()
+        } catch {
+          /* noop */
+        }
+        reject(new Error('vosk 模型加载失败'))
+      }
+    })
+    model.on('error', (message) => {
+      if (settled) return
+      settled = true
+      try {
+        model.terminate()
+      } catch {
+        /* noop */
+      }
+      reject(new Error(message?.error || 'vosk 模型加载异常'))
+    })
+  })
+}
+
 /**
  * 加载 vosk 模型、打开麦克风、流式识别。
  * grammar 限定识别词表（大幅提升受限词准确率）；每出一个最终结果回调 onResult。
@@ -65,86 +110,101 @@ async function resolveModelUrl(
  * 详见 vosk-single.ts 的注释与 vosk-single.test.ts 的锚定用例。
  */
 async function startVoskUncached(opts: StartVoskOpts): Promise<VoskController> {
+  // 在加载新模型之前先清掉 vosk-browser 遗留的 IDBFS 历史副本（'/vosk'），
+  // 防止每次 blob: UUID 变化都在 IndexedDB 永久叠存 65MB 导致启动时 MEMFS 撑爆进程。
+  await purgeVoskIdbfs()
+
   // 动态 import：vosk-browser（含 wasm）只在真正开始训练时才加载，不拖累首屏
-  const { createModel } = await import('vosk-browser')
+  const { Model } = await import('vosk-browser')
   const { url: resolvedModelUrl, revoke } = await resolveModelUrl(opts.modelUrl, opts.onProgress)
-  let model: Awaited<ReturnType<typeof createModel>>
+  let model: InstanceType<typeof Model>
   try {
-    model = await createModel(resolvedModelUrl)
+    model = await loadVoskModel(Model, resolvedModelUrl)
   } finally {
     revoke() // 模型已加载完（worker 已 fetch），释放 blob URL
   }
 
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
-    video: false,
-  })
+  let stream: MediaStream | undefined
+  let audioContext: AudioContext | undefined
+  let recognizer: any
+  let source: MediaStreamAudioSourceNode | undefined
+  let processor: ScriptProcessorNode | undefined
 
-  const audioContext = new AudioContext()
-  // grammar 传空格分词的词串数组，加 "[unk]" 允许未知兜底
-  const recognizer = new (model as any).KaldiRecognizer(
-    audioContext.sampleRate,
-    JSON.stringify([...opts.grammar, '[unk]']),
-  )
-
-  // 听 partial 而不只听 final，是这里最要紧的一处提速：
-  // final（'result'）要等 vosk 检测到说完后的静音（endpointing）才吐，实测约 1 秒；
-  // partial 在说话过程中就持续吐。本项目词表只有「上下左右」四个词，partial 里一旦出现
-  // 方向词答案就已确定，不存在"说完变成另一个词"，所以可以当场接受。
-  // 去重交给 utterance-gate（partial 会连吐同一句，不挡会一次发声连答好几题）。
-  const gate = makeUtteranceGate()
-
-  recognizer.on('partialresult', (message: any) => {
-    const partial: string = message?.result?.partial ?? ''
-    const accepted = gate.onPartial(partial)
-    if (accepted !== null) opts.onResult(accepted)
-  })
-
-  recognizer.on('result', (message: any) => {
-    const text: string = message?.result?.text ?? ''
-    // partial 已放行则返回 null（不重复答题）；partial 没识别出来时由 final 兜底
-    const accepted = gate.onFinal(text)
-    if (accepted !== null) opts.onResult(accepted)
-  })
-
-  const source = audioContext.createMediaStreamSource(stream)
-  const processor = audioContext.createScriptProcessor(4096, 1, 1)
-  processor.onaudioprocess = (event: AudioProcessingEvent) => {
+  const cleanup = () => {
     try {
-      recognizer.acceptWaveform(event.inputBuffer)
-    } catch (e) {
-      opts.onError?.(e as Error)
+      processor?.disconnect()
+    } catch {
+      /* noop */
+    }
+    try {
+      source?.disconnect()
+    } catch {
+      /* noop */
+    }
+    stream?.getTracks().forEach((t) => t.stop())
+    if (audioContext) void audioContext.close()
+    try {
+      recognizer?.remove?.()
+    } catch {
+      /* noop */
+    }
+    try {
+      model.terminate()
+    } catch {
+      /* noop */
     }
   }
-  source.connect(processor)
-  processor.connect(audioContext.destination)
 
-  return {
-    stop: () => {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
+      video: false,
+    })
+
+    audioContext = new AudioContext()
+    // grammar 传空格分词的词串数组，加 "[unk]" 允许未知兜底
+    recognizer = new (model as any).KaldiRecognizer(
+      audioContext.sampleRate,
+      JSON.stringify([...opts.grammar, '[unk]']),
+    )
+
+    // 听 partial 而不只听 final，是这里最要紧的一处提速：
+    // final（'result'）要等 vosk 检测到说完后的静音（endpointing）才吐，实测约 1 秒；
+    // partial 在说话过程中就持续吐。本项目词表只有「上下左右」四个词，partial 里一旦出现
+    // 方向词答案就已确定，不存在"说完变成另一个词"，所以可以当场接受。
+    // 去重交给 utterance-gate（partial 会连吐同一句，不挡会一次发声连答好几题）。
+    const gate = makeUtteranceGate()
+
+    recognizer.on('partialresult', (message: any) => {
+      const partial: string = message?.result?.partial ?? ''
+      const accepted = gate.onPartial(partial)
+      if (accepted !== null) opts.onResult(accepted)
+    })
+
+    recognizer.on('result', (message: any) => {
+      const text: string = message?.result?.text ?? ''
+      // partial 已放行则返回 null（不重复答题）；partial 没识别出来时由 final 兜底
+      const accepted = gate.onFinal(text)
+      if (accepted !== null) opts.onResult(accepted)
+    })
+
+    source = audioContext.createMediaStreamSource(stream)
+    processor = audioContext.createScriptProcessor(4096, 1, 1)
+    processor.onaudioprocess = (event: AudioProcessingEvent) => {
       try {
-        processor.disconnect()
-      } catch {
-        /* noop */
+        recognizer.acceptWaveform(event.inputBuffer)
+      } catch (e) {
+        opts.onError?.(e as Error)
       }
-      try {
-        source.disconnect()
-      } catch {
-        /* noop */
-      }
-      stream.getTracks().forEach((t) => t.stop())
-      void audioContext.close()
-      try {
-        ;(recognizer as any).remove?.()
-      } catch {
-        /* noop */
-      }
-      try {
-        ;(model as any).terminate?.()
-      } catch {
-        /* noop */
-      }
-    },
+    }
+    source.connect(processor)
+    processor.connect(audioContext.destination)
+  } catch (err) {
+    cleanup()
+    throw err
   }
+
+  return { stop: cleanup }
 }
 
 /**

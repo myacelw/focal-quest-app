@@ -80,4 +80,24 @@ describe('训练页：语音崩溃自愈的接线', () => {
     expect(trainingPage).toContain("const canRetryVoice = voskStatus === 'failed' || voskStatus === 'guarded'")
     expect(trainingPage).not.toContain("canRetryVoice = voskStatus === 'off'")
   })
+
+  it('加载语音模型途中离开页面时必须停掉迟到的 controller（否则麦克风与 Worker 泄漏）', () => {
+    expect(trainingPage).toContain('!mountedRef.current')
+    expect(trainingPage).toMatch(/if\s*\(!mountedRef\.current\)\s*\{\s*c\.stop\(\)/)
+  })
+})
+
+describe('语音模型加载：防 IDBFS 膨胀与 Worker 错误吞没', () => {
+  it('启动前先清理 /vosk IDBFS，且必须发生在 loadVoskModel 之前', () => {
+    const purgeIdx = vosk.indexOf('await purgeVoskIdbfs()')
+    const loadIdx = vosk.indexOf('loadVoskModel(')
+    expect(purgeIdx, 'vosk.ts 缺少 purgeVoskIdbfs() 清理').toBeGreaterThan(-1)
+    expect(loadIdx, 'vosk.ts 缺少 loadVoskModel(').toBeGreaterThan(-1)
+    expect(purgeIdx).toBeLessThan(loadIdx)
+  })
+
+  it('监听 Model error 事件且不用会吞掉错误的 createModel', () => {
+    expect(vosk).toContain("model.on('error'")
+    expect(vosk).not.toContain('createModel(')
+  })
 })
