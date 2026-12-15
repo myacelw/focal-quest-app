@@ -188,6 +188,23 @@ r = await api('/api/sync/pull?since=0', { token: token1 })
 const cardRec = r.json?.records?.find((x) => x.uuid === 'card:default:pony-7')
 check('拉回来的 card 记录 kind 与 payload 原样保留', cardRec?.kind === 'card' && cardRec?.payload?.id === 'pony-7', JSON.stringify(cardRec))
 
+// 第二季新增 5 类同步记录（boss / companion / companion_item / quest / wish）
+r = await api('/api/sync/push', {
+  method: 'POST', token: token1,
+  body: { records: [
+    rec('boss:default:2026-W52', 'boss', { weekKey: '2026-W52', bossMonsterId: 'space-black_hole', hpTarget: 250, createdAt: t0 }, t0),
+    rec('companion:default:space-ufo', 'companion', { monsterId: 'space-ufo', xp: 30, updatedAt: t0 }, t0),
+    rec('companion_item:default:hat-santa', 'companion_item', { id: 'hat-santa', obtainedAt: t0 }, t0),
+    rec('quest:default:d-2026-12-25-0', 'quest', { id: 'd-2026-12-25-0', kind: 'daily', periodKey: '2026-W52', stars: 1, bonusPoints: 0, bonusXp: 10, claimedAt: t0 }, t0),
+    rec(`wish:default:${t0}`, 'wish', { title: '看电影', tier: 'common', active: true, createdAt: t0 }, t0),
+  ] },
+})
+check('推送第二季 5 类新记录均被接受', r.status === 200 && r.json?.accepted === 5, `实际 ${r.status} ${JSON.stringify(r.json)}`)
+r = await api('/api/sync/pull?since=0', { token: token1 })
+check('拉取完整包含第二季 5 类新记录',
+  ['boss', 'companion', 'companion_item', 'quest', 'wish'].every((k) => r.json?.records?.some((x) => x.kind === k)),
+  JSON.stringify(r.json?.records?.map((x) => x.kind)))
+
 // 账号隔离
 r = await api('/api/sync/pull?since=0', { token: token2 })
 check('另一个账号拉不到别人的记录（数据隔离）', r.json?.records?.length === 0, JSON.stringify(r.json))

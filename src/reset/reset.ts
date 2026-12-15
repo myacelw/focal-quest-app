@@ -8,7 +8,10 @@ import { db } from '../data/db'
 export async function resetTrainingData(): Promise<void> {
   await db.transaction(
     'rw',
-    [db.sessions, db.checkins, db.badges, db.monsters, db.rewards, db.redemptions, db.exams],
+    [
+      db.sessions, db.checkins, db.badges, db.monsters, db.rewards, db.redemptions, db.exams,
+      db.cards, db.bossWeeks, db.companions, db.companionItems, db.questClaims, db.wishes,
+    ],
     async () => {
       await Promise.all([
         db.sessions.clear(),
@@ -18,6 +21,12 @@ export async function resetTrainingData(): Promise<void> {
         db.rewards.clear(),
         db.redemptions.clear(),
         db.exams.clear(),
+        db.cards.clear(),
+        db.bossWeeks.clear(),
+        db.companions.clear(),
+        db.companionItems.clear(),
+        db.questClaims.clear(),
+        db.wishes.clear(),
       ])
     },
   )

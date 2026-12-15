@@ -1,6 +1,7 @@
 import {
   db, type SessionRow, type CheckinRow, type BadgeRow, type MonsterRow,
   type RewardRow, type RedemptionRow, type ExamRow, type CardRow,
+  type BossWeekRow, type CompanionRow, type CompanionItemRow, type QuestClaimRow, type WishRow,
 } from './db'
 import { recordUuid, toPayload, clampUpdatedAt, TOMBSTONE, type SyncKind } from '../sync/sync-keys'
 import { syncFieldsFor } from '../sync/migrate-fields'
@@ -34,6 +35,11 @@ const TABLE_OF: Record<SyncKind, string> = {
   // ⚠️ TABLE_OF 有两份（这里与 src/sync/engine.ts）。漏这份会让入队时 db.table(undefined)
   // 直接抛错；漏那份会让拉回来的记录静默写不进本地。加 kind 时两处都要改。
   card: 'cards',
+  boss: 'bossWeeks',
+  companion: 'companions',
+  companion_item: 'companionItems',
+  quest: 'questClaims',
+  wish: 'wishes',
 }
 
 /**
@@ -113,6 +119,21 @@ export function pushExams(rows: ExamRow[]): void {
 export function pushCards(rows: CardRow[]): void {
   fire('card', rows)
 }
+export function pushBoss(rows: BossWeekRow[]): void {
+  fire('boss', rows)
+}
+export function pushCompanions(rows: CompanionRow[]): void {
+  fire('companion', rows)
+}
+export function pushCompanionItems(rows: CompanionItemRow[]): void {
+  fire('companion_item', rows)
+}
+export function pushQuestClaims(rows: QuestClaimRow[]): void {
+  fire('quest', rows)
+}
+export function pushWishes(rows: WishRow[]): void {
+  fire('wish', rows)
+}
 
 /**
  * 验光记录删除 → 推墓碑。**这是对既有策略的有意变更**（spec §6.1）：
@@ -139,7 +160,10 @@ export function pushExamDeleted(uuid: string): void {
  */
 export async function pushAll(): Promise<void> {
   try {
-    const [sessions, checkins, badges, monsters, rewards, redemptions, exams, cards] = await Promise.all([
+    const [
+      sessions, checkins, badges, monsters, rewards, redemptions, exams, cards,
+      bossWeeks, companions, companionItems, questClaims, wishes,
+    ] = await Promise.all([
       db.sessions.toArray(),
       db.checkins.toArray(),
       db.badges.toArray(),
@@ -148,6 +172,11 @@ export async function pushAll(): Promise<void> {
       db.redemptions.toArray(),
       db.exams.toArray(),
       db.cards.toArray(),
+      db.bossWeeks.toArray(),
+      db.companions.toArray(),
+      db.companionItems.toArray(),
+      db.questClaims.toArray(),
+      db.wishes.toArray(),
     ])
     const keep = { keepUpdatedAt: true }
     await enqueuePut('session', sessions, keep)
@@ -158,6 +187,11 @@ export async function pushAll(): Promise<void> {
     await enqueuePut('redemption', redemptions, keep)
     await enqueuePut('exam', exams, keep)
     await enqueuePut('card', cards, keep)
+    await enqueuePut('boss', bossWeeks, keep)
+    await enqueuePut('companion', companions, keep)
+    await enqueuePut('companion_item', companionItems, keep)
+    await enqueuePut('quest', questClaims, keep)
+    await enqueuePut('wish', wishes, keep)
     if (!TEST_MODE && SYNC_ENABLED) kickSync()
   } catch {
     // 忽略：本地仍是可靠源

@@ -9,6 +9,7 @@ import {
 } from './sync-policy'
 import { enqueuePut } from '../data/api'
 import { setKick } from './kick'
+import { notifyPendingChange } from '../rewards/rewards-service'
 
 /**
  * 同步引擎：推 outbox → 按游标拉取合并 → 重算打卡链。编排很薄，判定逻辑全在
@@ -95,11 +96,19 @@ const TABLE_OF: Record<SyncKind, string> = {
   redemption: 'redemptions',
   exam: 'exams',
   card: 'cards',
+  boss: 'bossWeeks',
+  companion: 'companions',
+  companion_item: 'companionItems',
+  quest: 'questClaims',
+  wish: 'wishes',
 }
 
-/** 本地主键：checkin 是 date，其余（badge/monster 的字符串 id、自增表的数字 id）都是 id */
+/** 本地主键：checkin 是 date，boss 是 weekKey，companion 是 monsterId，其余都是 id */
 function localKeyOf(kind: SyncKind, row: AnyRow): string | number {
-  return (kind === 'checkin' ? row.date : row.id) as string | number
+  if (kind === 'checkin') return row.date as string
+  if (kind === 'boss') return row.weekKey as string
+  if (kind === 'companion') return row.monsterId as string
+  return row.id as string | number
 }
 
 /** 找本地对应行：KEYED 表按主键，自增表按 uuid 索引 */
@@ -186,14 +195,16 @@ async function pushIsolating(transport: Transport, token: string, batch: OutboxR
   }
 }
 
-async function drainOutbox(transport: Transport, token: string): Promise<PushResult> {
+async function drainOutbox(transport: Transport, token: string): Promise<PushResult & { pushed: number }> {
   const all = await db.outbox.toArray() // 主键顺序 = 入队顺序
-  if (all.length === 0) return { ok: true, status: 200 }
+  if (all.length === 0) return { ok: true, status: 200, pushed: 0 }
 
+  let pushed = 0
   let rejectedAny = false
   // 先按 uuid 去重，再按条数与**字节数**双重切批（服务端 body 上限 1MB，超了整批 400）
   for (const batch of chunkByBytes(dedupeOutbox(all), MAX_BATCH_BYTES, MAX_BATCH)) {
     const r = await pushIsolating(transport, token, batch)
+    pushed += r.sent.length
 
     // 已确认与已隔离的都要出队；连同被去重丢掉的同 uuid 中间态一起清。
     // 只清本次快照里的 id，不碰同步期间新入队的行。
@@ -203,11 +214,11 @@ async function drainOutbox(transport: Transport, token: string): Promise<PushRes
       await db.outbox.bulkDelete(ids)
     }
     if (r.rejected.length > 0) rejectedAny = true
-    if (!r.ok) return { ok: false, status: r.status } // 暂时性失败：剩余的留队退避重试
+    if (!r.ok) return { ok: false, status: r.status, pushed } // 暂时性失败：剩余的留队退避重试
   }
   // 有记录被服务端永久拒收：记下来让云同步卡显示出来，别静默
   if (rejectedAny) await setMeta(META.lastError, 'rejected')
-  return { ok: true, status: 200 }
+  return { ok: true, status: 200, pushed }
 }
 
 /**
@@ -232,17 +243,19 @@ async function rescanOrphans(): Promise<void> {
 /** 防御上限：游标异常时不至于无限翻页（200 页 × 500 条 = 10 万，正好是每用户记录上限） */
 const MAX_PAGES = 200
 
-async function pullPages(transport: Transport, token: string): Promise<PushResult> {
+async function pullPages(transport: Transport, token: string): Promise<PushResult & { pulled: number }> {
   let since = await getLastPulledSeq()
+  let pulled = 0
   for (let page = 0; page < MAX_PAGES; page++) {
     const res = await transport.pull(since, PULL_LIMIT, token)
-    if (!res.ok) return { ok: false, status: res.status }
+    if (!res.ok) return { ok: false, status: res.status, pulled }
     for (const rec of res.records) await applyPulled(rec)
+    pulled += res.records.length
     since = res.nextSince
     await setLastPulledSeq(since)
     if (!res.hasMore) break
   }
-  return { ok: true, status: 200 }
+  return { ok: true, status: 200, pulled }
 }
 
 /**
@@ -272,8 +285,14 @@ async function noteFailure(status: number): Promise<void> {
 }
 
 export type SyncOutcome = 'skipped' | 'busy' | 'ok' | 'failed' | 'unauthorized'
+export interface SyncSummary { pushed: number; pulled: number }
 
 let running = false
+let lastSyncSummary: SyncSummary | null = null
+
+export function getLastSyncSummary(): SyncSummary | null {
+  return lastSyncSummary
+}
 
 export async function syncNow(transport: Transport = httpTransport): Promise<SyncOutcome> {
   // 同步地占锁（在第一个 await 之前），否则两次并发调用会双双通过检查
@@ -304,13 +323,17 @@ export async function syncNow(transport: Transport = httpTransport): Promise<Syn
     // 重算写回后必须在**本轮**再排空一次：否则 syncNow 返回 'ok' 时 outbox 里还躺着行，
     // 设置页会同时显示「同步完成 ✓」和「N 条待上传」，家长会以为同步坏了；
     // 其他设备也要多等一轮才看到收敛后的链条。
+    let extraPushed = 0
     if (await reconcileAndWriteBack()) {
       const again = await drainOutbox(transport, acc.token)
+      extraPushed = again.pushed
       if (!again.ok) {
         await noteFailure(again.status)
         return again.status === 401 ? 'unauthorized' : 'failed'
       }
     }
+    lastSyncSummary = { pushed: pushed.pushed + extraPushed, pulled: pulled.pulled }
+    if (pulled.pulled > 0) notifyPendingChange()
     await setMeta(META.lastSyncedAt, String(Date.now()))
     // 只有真的一条不剩才清 lastError；被隔离过记录时 drainOutbox 已写了 'rejected'，别抹掉
     if ((await getMeta(META.lastError)) !== 'rejected') await setMeta(META.lastError, '')

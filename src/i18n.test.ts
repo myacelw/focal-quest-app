@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { hasKey } from './i18n'
 import { MONSTER_DEFS } from './dex/monster-defs'
+import { BADGES_S2 } from './badges/badge-defs'
 
 /** 云同步卡片用到的全部文案键 */
 const SYNC_KEYS = [
@@ -236,6 +237,87 @@ describe('云同步与隐私政策文案', () => {
   it('视标自适应文案在 zh 与 en 都成对存在', () => {
     expect(OPTOTYPE_AUTO_KEYS.length).toBe(13)
     for (const k of OPTOTYPE_AUTO_KEYS) {
+      expect(hasKey('zh', k), `zh 缺 ${k}`).toBe(true)
+      expect(hasKey('en', k), `en 缺 ${k}`).toBe(true)
+    }
+  })
+
+  it('愿望扭蛋机文案在 zh 与 en 都成对存在', () => {
+    const keys = [
+      'wish.configTitle', 'wish.configHint', 'wish.costLabel', 'wish.saveCost', 'wish.costSaved',
+      'wish.addTitle', 'wish.tier.common', 'wish.tier.rare', 'wish.seedBtn', 'wish.deleteConfirm',
+      'wish.cardTitle', 'wish.cardSub', 'wish.poolSummary', 'wish.poolToggle', 'wish.spinBtn',
+      'wish.spinning', 'wish.emptyPool', 'wish.gotCommon', 'wish.gotRare', 'wish.gotHint', 'wish.close',
+      'wish.preset.1', 'wish.preset.2', 'wish.preset.3', 'wish.preset.4', 'wish.preset.5', 'wish.preset.6',
+    ]
+    for (const k of keys) {
+      expect(hasKey('zh', k), `zh 缺 ${k}`).toBe(true)
+      expect(hasKey('en', k), `en 缺 ${k}`).toBe(true)
+    }
+  })
+
+  it('周 Boss 讨伐战文案在 zh 与 en 都成对存在', () => {
+    const keys = [
+      'boss.special.christmas', 'boss.homeTitle', 'boss.defeatedBadge', 'boss.hpRemain',
+      'boss.pctDealt', 'boss.ruleHint', 'boss.dailyCapReached', 'boss.hallTitle', 'boss.hpDetail', 'boss.eyeGuard',
+      'boss.dailyBreakdown', 'boss.day.mon', 'boss.day.tue', 'boss.day.wed', 'boss.day.thu',
+      'boss.day.fri', 'boss.day.sat', 'boss.day.sun', 'boss.trophyWall', 'boss.statsSummary',
+      'boss.noDefeats', 'boss.justDefeated', 'boss.reportTitle',
+    ]
+    for (const k of keys) {
+      expect(hasKey('zh', k), `zh 缺 ${k}`).toBe(true)
+      expect(hasKey('en', k), `en 缺 ${k}`).toBe(true)
+    }
+  })
+
+  it('训练搭档与伙伴小屋文案在 zh 与 en 都成对存在', () => {
+    const keys = [
+      'comp.homeCard', 'comp.homeCardHint', 'comp.greetReady', 'comp.greetDone',
+      'comp.roomTitle', 'comp.goTrain', 'comp.levelMax', 'comp.levelProgress',
+      'comp.stage.1', 'comp.stage.2', 'comp.stage.3', 'comp.previewNow', 'comp.previewLv5', 'comp.previewLv10',
+      'comp.fedTodayBtn', 'comp.feedBtn', 'comp.fedToast', 'comp.crownedToast',
+      'comp.levelUpToast', 'comp.checkinXp', 'comp.crownedTag',
+      'comp.tab.pick', 'comp.tab.shop', 'comp.tab.crown',
+      'comp.slot.hat', 'comp.slot.face', 'comp.slot.body', 'comp.slot.aura', 'comp.slot.room', 'comp.stackHint',
+      'comp.buy', 'comp.equip', 'comp.useRoom', 'comp.unequip', 'comp.inUse', 'comp.noCrowned',
+      'comp.item.hat_santa', 'comp.item.hat_bow', 'comp.item.hat_star', 'comp.item.hat_crown',
+      'comp.item.hat_glasses', 'comp.item.hat_wizard',
+      'comp.item.face_round', 'comp.item.face_heart',
+      'comp.item.body_star', 'comp.item.body_heart', 'comp.item.body_flower', 'comp.item.body_bell',
+      'comp.item.aura_stardust', 'comp.item.aura_frost', 'comp.item.aura_rainbow', 'comp.item.aura_flame',
+      'comp.item.room_candy', 'comp.item.room_starlight', 'comp.item.room_treehouse',
+      'comp.item.room_coral', 'comp.item.room_christmas',
+      'comp.pet.bunny', 'comp.pet.parrot', 'comp.pet.kitty', 'comp.pet.puppy', 'comp.pet.fox',
+      'comp.pet.panda', 'comp.pet.bear', 'comp.pet.hamster', 'comp.pet.lamb',
+    ]
+    for (const k of keys) {
+      expect(hasKey('zh', k), `zh 缺 ${k}`).toBe(true)
+      expect(hasKey('en', k), `en 缺 ${k}`).toBe(true)
+    }
+    expect(hasKey('zh', 'comp.empty'), 'comp.empty 应已删除').toBe(false)
+    expect(hasKey('en', 'comp.empty'), 'comp.empty 应已删除').toBe(false)
+  })
+
+  it('每日轻任务、勋章第二季、黑盒修复与圣诞欢迎贺卡文案在 zh 与 en 都成对存在', () => {
+    const keys = [
+      'nav.goSettings', 'home.skinNextHint', 'train.voiceOn', 'train.voiceOff',
+      'train.pet.good1', 'train.pet.good2', 'train.pet.good3',
+      'train.pet.combo1', 'train.pet.combo2', 'train.pet.bond1', 'train.pet.bond2',
+      'train.pet.oops1', 'train.pet.oops2', 'train.pet.oops3',
+      'settings.debug', 'sync.syncOkDetail', 'dex.ruleHint',
+      'quest.title', 'quest.done', 'quest.todo', 'quest.todoReward', 'quest.claimStar', 'quest.claimedToast',
+      'quest.openChestBtn', 'quest.chestOpenedToast', 'quest.chestDone', 'quest.chestHint',
+      'quest.item.checkin', 'quest.item.accuracy', 'quest.item.combo',
+      'quest.item.reaction', 'quest.item.skin', 'quest.item.challenge',
+      'badges.s1', 'badges.s2',
+      'badges.s2cat.endurance', 'badges.s2cat.boss', 'badges.s2cat.companion', 'badges.s2cat.quest',
+      'unit.boss', 'unit.week', 'unit.companion', 'unit.chest',
+      's2welcome.title', 's2welcome.sub',
+      's2welcome.f1', 's2welcome.f2', 's2welcome.f3', 's2welcome.f4', 's2welcome.f5', 's2welcome.cta',
+      's2welcome.claimedHint', 's2welcome.goRoom', 's2welcome.later',
+      ...BADGES_S2.map((b) => `badge.${b.id}`),
+    ]
+    for (const k of keys) {
       expect(hasKey('zh', k), `zh 缺 ${k}`).toBe(true)
       expect(hasKey('en', k), `en 缺 ${k}`).toBe(true)
     }

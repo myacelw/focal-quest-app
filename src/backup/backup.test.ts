@@ -31,7 +31,12 @@ describe('buildBackup / validateBackup', () => {
     delete missing.tables.exams
     expect(validateBackup(missing)).toBe(false)
     expect(validateBackup({ ...good, tables: { ...good.tables, badges: 'x' } })).toBe(false)
+    expect(validateBackup({ ...good, tables: { ...good.tables, bossWeeks: 'x' } })).toBe(false)
     expect(validateBackup({ ...good, settings: null })).toBe(false)
+  })
+  it('validate 接受含第二季可选新表的备份', () => {
+    const full = buildBackup({ ...emptyTables, bossWeeks: [], companions: [], companionItems: [], questClaims: [], wishes: [] }, {}, 1)
+    expect(validateBackup(full)).toBe(true)
   })
   it('roundtrip：JSON 序列化再解析仍合法且数据一致', () => {
     const tables: BackupTables = {

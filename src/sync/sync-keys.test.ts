@@ -8,8 +8,11 @@ import {
 const P = 'default'
 
 describe('KINDS', () => {
-  it('恰为 8 类，且与服务端白名单逐字一致（functions/lib/sync-validate.ts）', () => {
-    expect([...KINDS].sort()).toEqual(['badge', 'card', 'checkin', 'exam', 'monster', 'redemption', 'reward', 'session'])
+  it('恰为 13 类，且与服务端白名单逐字一致（functions/lib/sync-validate.ts）', () => {
+    expect([...KINDS].sort()).toEqual([
+      'badge', 'boss', 'card', 'checkin', 'companion', 'companion_item',
+      'exam', 'monster', 'quest', 'redemption', 'reward', 'session', 'wish',
+    ])
   })
 })
 
@@ -25,12 +28,30 @@ describe('card 的同步身份', () => {
   })
 })
 
-describe('KEYED_KINDS — 本地主键就是自然键的四类', () => {
-  it('只有 checkin / badge / monster / card；其余四类是 ++id 自增', () => {
-    expect([...KEYED_KINDS]).toEqual(['checkin', 'badge', 'monster', 'card'])
+describe('KEYED_KINDS — 本地主键就是自然键的八类', () => {
+  it('包含 8 个自然键表；其余五类是 ++id 自增', () => {
+    expect([...KEYED_KINDS]).toEqual([
+      'checkin', 'badge', 'monster', 'card',
+      'boss', 'companion', 'companion_item', 'quest',
+    ])
     expect(isKeyedKind('checkin')).toBe(true)
     expect(isKeyedKind('card')).toBe(true)
+    expect(isKeyedKind('boss')).toBe(true)
+    expect(isKeyedKind('companion')).toBe(true)
+    expect(isKeyedKind('companion_item')).toBe(true)
+    expect(isKeyedKind('quest')).toBe(true)
     expect(isKeyedKind('session')).toBe(false)
+    expect(isKeyedKind('wish')).toBe(false)
+  })
+})
+
+describe('第二季新 kind 的同步身份', () => {
+  it('boss 用 weekKey，companion 用 monsterId，companion_item / quest 用 id，wish 用 createdAt', () => {
+    expect(recordUuid('boss', { weekKey: '2026-W52' }, P)).toBe('boss:default:2026-W52')
+    expect(recordUuid('companion', { monsterId: 'space-ufo~shiny' }, P)).toBe('companion:default:space-ufo~shiny')
+    expect(recordUuid('companion_item', { id: 'hat-santa' }, P)).toBe('companion_item:default:hat-santa')
+    expect(recordUuid('quest', { id: 'w-2026-W52' }, P)).toBe('quest:default:w-2026-W52')
+    expect(recordUuid('wish', { id: 1, createdAt: 999 }, P)).toBe('wish:default:999')
   })
 })
 

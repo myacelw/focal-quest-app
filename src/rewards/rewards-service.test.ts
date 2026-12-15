@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { db } from '../data/db'
-import { doRepair } from './rewards-service'
+import { doRepair, addReward, requestRedemption, fulfillRedemption, cancelRedemption, onPendingChange } from './rewards-service'
 import { REPAIR_COST } from './ledger'
 
 /**
@@ -39,5 +39,34 @@ describe('doRepair 的原子性', () => {
     vi.spyOn(db.checkins, 'put').mockRejectedValueOnce(new Error('boom'))
     await expect(doRepair('2026-07-27')).rejects.toThrow()
     expect(await db.redemptions.count()).toBe(0)
+  })
+})
+
+describe('待确认兑换变更通知 (onPendingChange)', () => {
+  beforeEach(async () => {
+    await db.checkins.clear()
+    await db.rewards.clear()
+    await db.redemptions.clear()
+    await db.questClaims.clear()
+    await db.checkins.put({ date: '2026-07-25', streak: 1, dailyPoints: 500, totalPoints: 5000 })
+  })
+
+  it('发起兑换、确认兑现与取消都会实时通知订阅者', async () => {
+    let calls = 0
+    const unsub = onPendingChange(() => { calls++ })
+    await addReward('看动画', 500)
+    const r1 = await requestRedemption((await db.rewards.toArray())[0].id!)
+    expect(r1).not.toBeNull()
+    expect(calls).toBe(1)
+
+    await fulfillRedemption(r1!.id!)
+    expect(calls).toBe(2)
+
+    const r2 = await requestRedemption((await db.rewards.toArray())[0].id!)
+    expect(calls).toBe(3)
+    await cancelRedemption(r2!.id!)
+    expect(calls).toBe(4)
+
+    unsub()
   })
 })

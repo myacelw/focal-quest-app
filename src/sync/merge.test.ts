@@ -104,3 +104,41 @@ describe('mergeRecord — 墓碑', () => {
     expect(mergeRecord('exam', null, { payload: { _deleted: true }, updatedAt: T })).toEqual({ op: 'delete' })
   })
 })
+
+describe('mergeRecord — 第二季新 kind（boss / companion / companion_item / quest / wish）', () => {
+  it('boss：已击败胜过未击败；均击败取最早 defeatedAt；均未击败走 LWW', () => {
+    const undefeated = { weekKey: '2026-W52', hpTarget: 200, updatedAt: T }
+    const defeated = { weekKey: '2026-W52', hpTarget: 200, defeatedAt: T - 10, updatedAt: T - 5 }
+    expect(mergeRecord('boss', undefeated, { payload: defeated, updatedAt: T - 5 })).toEqual({ op: 'put' })
+    expect(mergeRecord('boss', defeated, { payload: undefeated, updatedAt: T + 999 })).toEqual({ op: 'skip' })
+    expect(mergeRecord('boss', defeated, { payload: { ...defeated, defeatedAt: T - 20 }, updatedAt: T + 1 })).toEqual({ op: 'put' })
+    expect(mergeRecord('boss', defeated, { payload: { ...defeated, defeatedAt: T }, updatedAt: T + 1 })).toEqual({ op: 'skip' })
+    expect(mergeRecord('boss', undefeated, { payload: { ...undefeated, hpTarget: 300 }, updatedAt: T + 1 })).toEqual({ op: 'put' })
+  })
+
+  it('companion：xp 取较大值，相等时 crownedAt 取最早', () => {
+    const low = { monsterId: 'space-ufo', xp: 30, updatedAt: T }
+    const high = { monsterId: 'space-ufo', xp: 60, updatedAt: T - 1 }
+    expect(mergeRecord('companion', low, { payload: high, updatedAt: T - 1 })).toEqual({ op: 'put' })
+    expect(mergeRecord('companion', high, { payload: low, updatedAt: T + 999 })).toEqual({ op: 'skip' })
+
+    const c1 = { monsterId: 'space-ufo', xp: 600, crownedAt: T, updatedAt: T }
+    expect(mergeRecord('companion', c1, { payload: { ...c1, crownedAt: T - 5 }, updatedAt: T + 1 })).toEqual({ op: 'put' })
+    expect(mergeRecord('companion', c1, { payload: { ...c1, crownedAt: T + 5 }, updatedAt: T + 1 })).toEqual({ op: 'skip' })
+  })
+
+  it('companion_item 与 quest 取最早 obtainedAt / claimedAt', () => {
+    expect(mergeRecord('companion_item', { id: 'hat-santa', obtainedAt: T, updatedAt: T }, {
+      payload: { id: 'hat-santa', obtainedAt: T - 1 }, updatedAt: T + 99,
+    })).toEqual({ op: 'put' })
+    expect(mergeRecord('quest', { id: 'w-2026-W52', claimedAt: T, updatedAt: T }, {
+      payload: { id: 'w-2026-W52', claimedAt: T + 1 }, updatedAt: T + 99,
+    })).toEqual({ op: 'skip' })
+  })
+
+  it('wish 走 LWW', () => {
+    expect(mergeRecord('wish', { title: 'a', active: true, updatedAt: T }, {
+      payload: { title: 'a', active: false }, updatedAt: T + 1,
+    })).toEqual({ op: 'put' })
+  })
+})

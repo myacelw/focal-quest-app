@@ -13,6 +13,11 @@ const TIME_FIELD: Record<SyncKind, string> = {
   redemption: 'createdAt',
   exam: 'date', // 同 checkin
   card: 'obtainedAt',
+  boss: 'createdAt',
+  companion: 'updatedAt',
+  companion_item: 'obtainedAt',
+  quest: 'claimedAt',
+  wish: 'createdAt',
 }
 
 /** 'YYYY-MM-DD' → UTC 零点毫秒；形状不对返回 null */

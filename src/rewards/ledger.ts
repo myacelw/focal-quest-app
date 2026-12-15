@@ -1,4 +1,4 @@
-import type { RedemptionRow, CheckinRow } from '../data/db'
+import type { RedemptionRow, CheckinRow, QuestClaimRow } from '../data/db'
 import { daysBetween, monthOf, addDays } from '../data/date-utils'
 
 /**
@@ -25,12 +25,17 @@ export const REPAIR_COST = 2000
  */
 export const REPAIR_MONTHLY_MAX = 3
 
-/** 可用积分 = 累计赚取 − Σ(未取消消耗)，不为负 */
-export function availablePoints(totalEarned: number, redemptions: RedemptionRow[]): number {
+/** 汇总周宝箱等奖励发放的额外可用积分（不写进 checkins.totalPoints，防 reconcile 抹平） */
+export function sumQuestBonusPoints(claims: readonly Pick<QuestClaimRow, 'bonusPoints'>[]): number {
+  return claims.reduce((sum, c) => sum + (Number.isFinite(c.bonusPoints) ? Math.max(0, c.bonusPoints) : 0), 0)
+}
+
+/** 可用积分 = 累计赚取 + 额外奖励 − Σ(未取消消耗)，不为负 */
+export function availablePoints(totalEarned: number, redemptions: RedemptionRow[], bonusPoints = 0): number {
   const spent = redemptions
     .filter((r) => r.status !== 'cancelled')
     .reduce((sum, r) => sum + r.cost, 0)
-  return Math.max(0, totalEarned - spent)
+  return Math.max(0, totalEarned + bonusPoints - spent)
 }
 
 /**
@@ -42,11 +47,11 @@ export function availablePoints(totalEarned: number, redemptions: RedemptionRow[
  * 余额校验纯在本地做，服务端不解析 payload、不校验余额（MVP 明示接受，见计划的已知限制）。
  * 补救方式是让家长看见并人工取消一条——本函数就是那个提示的判据。
  */
-export function overspend(totalEarned: number, redemptions: RedemptionRow[]): number {
+export function overspend(totalEarned: number, redemptions: RedemptionRow[], bonusPoints = 0): number {
   const spent = redemptions
     .filter((r) => r.status !== 'cancelled')
     .reduce((sum, r) => sum + r.cost, 0)
-  return Math.max(0, spent - totalEarned)
+  return Math.max(0, spent - (totalEarned + bonusPoints))
 }
 
 /** 当月（本地 YYYY-MM）已用补签次数 */

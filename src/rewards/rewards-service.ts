@@ -1,5 +1,5 @@
 import { db, type RewardRow, type RedemptionRow, type CheckinRow } from '../data/db'
-import { availablePoints, monthRepairCount, canRepair, findRepairTarget, REPAIR_COST, REPAIR_MONTHLY_MAX, type RepairEligibility } from './ledger'
+import { availablePoints, overspend, sumQuestBonusPoints, monthRepairCount, canRepair, findRepairTarget, REPAIR_COST, REPAIR_MONTHLY_MAX, type RepairEligibility } from './ledger'
 import { toDateStr, addDays, monthOf } from '../data/date-utils'
 import { pushRewards, pushRedemptions, pushCheckin } from '../data/api'
 import { dayFellShort } from '../training/goal'
@@ -45,10 +45,25 @@ export async function deactivateReward(id: number): Promise<void> {
   if (row) pushRewards([row])
 }
 
-/** 可用积分 = 累计 − 未取消消耗 */
+/** 周宝箱等额外奖励分 */
+export async function getTotalBonusPoints(): Promise<number> {
+  return sumQuestBonusPoints(await db.questClaims.toArray())
+}
+
+/** 可用积分 = 累计 + 额外奖励 − 未取消消耗 */
 export async function getAvailablePoints(): Promise<number> {
-  const [total, reds] = await Promise.all([latestTotalPoints(), db.redemptions.toArray()])
-  return availablePoints(total, reds)
+  const [total, reds, claims] = await Promise.all([
+    latestTotalPoints(), db.redemptions.toArray(), db.questClaims.toArray(),
+  ])
+  return availablePoints(total, reds, sumQuestBonusPoints(claims))
+}
+
+/** 超支分数（含周宝箱额外奖励分） */
+export async function getOverspend(): Promise<number> {
+  const [total, reds, claims] = await Promise.all([
+    latestTotalPoints(), db.redemptions.toArray(), db.questClaims.toArray(),
+  ])
+  return overspend(total, reds, sumQuestBonusPoints(claims))
 }
 
 export async function listRedemptions(): Promise<RedemptionRow[]> {
@@ -58,6 +73,17 @@ export async function listRedemptions(): Promise<RedemptionRow[]> {
 
 export async function listPending(): Promise<RedemptionRow[]> {
   return (await listRedemptions()).filter((r) => r.status === 'pending')
+}
+
+const pendingListeners = new Set<() => void>()
+
+export function onPendingChange(fn: () => void): () => void {
+  pendingListeners.add(fn)
+  return () => { pendingListeners.delete(fn) }
+}
+
+export function notifyPendingChange(): void {
+  pendingListeners.forEach((fn) => fn())
 }
 
 /** 孩子申请兑换：预扣（记 pending）。余额不足或奖励失效返回 null */
@@ -74,6 +100,7 @@ export async function requestRedemption(rewardId: number): Promise<RedemptionRow
   const id = await db.redemptions.add(row)
   const saved = { ...row, id }
   pushRedemptions([saved])
+  notifyPendingChange()
   return saved
 }
 
@@ -82,6 +109,7 @@ export async function fulfillRedemption(id: number): Promise<void> {
   await db.redemptions.update(id, { status: 'fulfilled', fulfilledAt: Date.now() })
   const row = await db.redemptions.get(id)
   if (row) pushRedemptions([row])
+  notifyPendingChange()
 }
 
 /** 家长取消：退回可用积分 */
@@ -89,6 +117,7 @@ export async function cancelRedemption(id: number): Promise<void> {
   await db.redemptions.update(id, { status: 'cancelled' })
   const row = await db.redemptions.get(id)
   if (row) pushRedemptions([row])
+  notifyPendingChange()
 }
 
 export interface RepairStatus extends RepairEligibility {

@@ -59,8 +59,8 @@ export function SettingsPage({ onReplayGuide, onOpenSpeech, onOpenCalib, onOpenP
 
   useEffect(() => {
     void getHomeStats(toDateStr(new Date())).then((s) => setTotalPoints(s.totalPoints))
-  }, [])
-  useEffect(() => { void getAccount().then((a) => setIsAdmin(a?.isAdmin === true)) }, [accountRev])
+    void getAccount().then((a) => setIsAdmin(a?.isAdmin === true))
+  }, [accountRev])
   // 手动改动要写一条 kind:'manual' 的记录——它不参与判据，只起"重置冷却"的作用：
   // 家长刚把视标调大（比如孩子那天状态不好），自动逻辑第二天又压回去就是跟家长对着干。
   //
@@ -294,11 +294,11 @@ export function SettingsPage({ onReplayGuide, onOpenSpeech, onOpenCalib, onOpenP
       </div>
 
       <SectionHeader>{t('settings.group.rewards')}</SectionHeader>
-      <Collapsible title={t('reward.config')}><RewardConfig /></Collapsible>
+      <Collapsible title={t('reward.config')}><RewardConfig key={accountRev} /></Collapsible>
       <Collapsible title={t('reminder.title')}><ReminderCard /></Collapsible>
 
       <SectionHeader>{t('settings.group.data')}</SectionHeader>
-      <Collapsible title={t('exam.title')}><ExamConfig /></Collapsible>
+      <Collapsible title={t('exam.title')}><ExamConfig key={accountRev} /></Collapsible>
       <Collapsible title={t('backup.title')}><BackupCard /></Collapsible>
       <Collapsible title={t('reset.title')} danger><ResetCard /></Collapsible>
 
@@ -333,11 +333,6 @@ export function SettingsPage({ onReplayGuide, onOpenSpeech, onOpenCalib, onOpenP
         <button className="fq-btn" onClick={onReplayGuide}>{t('settings.replayGuide')}</button>
       </div>
 
-      <div className="fq-card" style={{ marginTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <span style={{ fontSize: 14, fontWeight: 700 }}>{t('settings.speechTest')}</span>
-        <button className="fq-btn" onClick={onOpenSpeech}>{t('settings.speechOpen')}</button>
-      </div>
-
       <Collapsible title={t('settings.about')}>
         <ul style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.75, paddingLeft: 18, margin: 0 }}>
           <li><Rich text={t('settings.about.li1')} /></li>
@@ -345,6 +340,13 @@ export function SettingsPage({ onReplayGuide, onOpenSpeech, onOpenCalib, onOpenP
           <li><Rich text={t('settings.about.li3')} /></li>
           <li><Rich text={t('settings.about.li4')} /></li>
         </ul>
+      </Collapsible>
+
+      <Collapsible title={t('settings.debug')}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted)' }}>{t('settings.speechTest')}</span>
+          <button className="fq-btn" onClick={onOpenSpeech}>{t('settings.speechOpen')}</button>
+        </div>
       </Collapsible>
 
       <p style={{ textAlign: 'center', marginTop: 20, color: 'var(--muted)', fontSize: 11 }}>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { CARD_SETS, type CardDef, type CardRarity } from './card-defs'
 import { PACK_COST } from './pack'
 import { CardImage } from './CardImage'
@@ -32,7 +33,7 @@ function cardName(def: CardDef, t: T): string {
   return `${t(`card.set.${def.setId}`)} #${def.id.replace(`${def.setId}-`, '')}`
 }
 
-export function CardAlbum() {
+export function CardAlbum({ onBack }: { onBack?: () => void }) {
   const t = useT()
   const [progress, setProgress] = useState<SetProgress[] | null>(null)
   const [obtainedMap, setObtainedMap] = useState<Record<string, number>>({})
@@ -83,7 +84,14 @@ export function CardAlbum() {
 
   return (
     <div className="fq-page fq-rise">
-      <h2 className="fq-h2">{t('card.pageTitle')}</h2>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        {onBack && (
+          <button className="fq-btn" onClick={onBack} style={{ padding: '6px 12px', fontSize: 13 }}>
+            {t('privacy.back')}
+          </button>
+        )}
+        <h2 className="fq-h2">{t('card.pageTitle')}</h2>
+      </div>
 
       <div className="fq-card" style={{ marginTop: 14, textAlign: 'center' }}>
         <div style={{ fontSize: 34, fontWeight: 800, color: 'var(--violet)' }}>{available}</div>
@@ -195,10 +203,10 @@ export function CardAlbum() {
   )
 }
 
-/** 开包结果与放大看卡共用同一个 modal，只有底部那行说明文字不同 */
+/** 开包结果与放大看卡共用同一个 modal，挂到 body 避开 .fq-rise 包含块 */
 function CardModal({ def, caption, onClose }: { def: CardDef; caption: string; onClose: () => void }) {
   const t = useT()
-  return (
+  return createPortal(
     <div
       onClick={onClose}
       style={{
@@ -236,6 +244,7 @@ function CardModal({ def, caption, onClose }: { def: CardDef; caption: string; o
         <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 12 }}>{caption}</div>
         <button className="fq-btn" style={{ marginTop: 16, width: '100%' }} onClick={onClose}>✓</button>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

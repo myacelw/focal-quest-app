@@ -246,6 +246,10 @@ h1, h2, h3, h4, p { margin: 0; }
   }
 }
 
+/* 训练页陪练伙伴默认在宽屏显示（方向盘右列）、紧凑挂件隐藏；手机窄屏块在其后覆写 */
+.fzp-train-buddy-wide { display: flex; align-items: center; justify-content: flex-start; padding-left: 10px; }
+.fzp-train-buddy-compact { display: none; }
+
 /* ---------- 手机窄屏（≤560px）：导航只留图标，腾出高度给训练 ---------- */
 /* 560 的由来见 src/layout/layout-budget.ts：5 项文字导航单行需 461px(中文)/531px(英文)，
    低于此必折行；折行让导航从 57px 变 99px，正是"↓ 按钮掉出首屏"的根因。 */
@@ -261,6 +265,11 @@ h1, h2, h3, h4, p { margin: 0; }
   .fzp-answer { grid-template-columns: 1fr; justify-items: center; gap: 4px; padding: 2px 10px calc(14px + env(safe-area-inset-bottom, 0px)); }
   .fzp-voice-hint { text-align: center; }
   .fzp-answer-spacer { display: none; }
+  .fzp-train-buddy-wide { display: none; }
+  .fzp-train-buddy-compact {
+    display: block; position: absolute; right: 10px; bottom: 6px;
+    pointer-events: none; z-index: 5;
+  }
 }
 
 /* ---------- 矮屏（手机横屏 / 分屏）：方向盘按高度收缩，保证三段都在首屏 ---------- */
@@ -268,7 +277,76 @@ h1, h2, h3, h4, p { margin: 0; }
 @media (max-height: 560px) {
   .fq-dpad { width: min(210px, 58vw, 34dvh); gap: 6px; }
   .fq-dpad-btn { font-size: 24px; }
+  .fzp-train-buddy-compact { display: none; }
 }
+
+/* ---------- 训练页陪练伙伴：Q 弹动作 + 粒子气泡 ---------- */
+
+@keyframes fzpPetBreathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: translateY(-2px) scale(1.025, 0.975); }
+}
+@keyframes fzpPetCheer {
+  0% { transform: scale(1, 1); }
+  14% { transform: scale(1.12, 0.88); }
+  42% { transform: translateY(-20px) scale(0.92, 1.09) rotate(-6deg); }
+  66% { transform: translateY(-6px) scale(1.03, 0.98) rotate(6deg); }
+  84% { transform: scale(1.06, 0.94); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes fzpPetDance {
+  0% { transform: scale(1, 1); }
+  14% { transform: scale(1.14, 0.86); }
+  34% { transform: translateY(-24px) scale(0.92, 1.09) rotate(-11deg); }
+  54% { transform: translateY(-8px) scale(1.04, 0.96) rotate(11deg); }
+  74% { transform: translateY(-14px) scale(0.96, 1.05) rotate(-5deg); }
+  90% { transform: scale(1.05, 0.95); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes fzpPetOops {
+  0% { transform: translateX(0) rotate(0deg); }
+  18% { transform: translateX(-6px) scale(1.05, 0.94) rotate(-8deg); }
+  40% { transform: translateX(6px) scale(0.97, 1.03) rotate(8deg); }
+  62% { transform: translateX(-4px) rotate(-5deg); }
+  82% { transform: translateX(3px) rotate(3deg); }
+  100% { transform: translateX(0) scale(1, 1) rotate(0deg); }
+}
+@keyframes fzpPetPop {
+  0% { opacity: 0; transform: translateY(6px) scale(0.5); }
+  25% { opacity: 1; transform: translateY(-6px) scale(1.15); }
+  100% { opacity: 0; transform: translateY(-22px) scale(0.9); }
+}
+@keyframes fzpPetBubble {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }
+  18% { opacity: 1; transform: translate(-50%, 0) scale(1.04); }
+  78% { opacity: 1; transform: translate(-50%, -2px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -8px) scale(0.95); }
+}
+
+.fzp-pet-rig { transform-origin: center bottom; will-change: transform; }
+.fzp-pet-idle { animation: fzpPetBreathe 2.8s ease-in-out infinite; }
+.fzp-pet-correct { animation: fzpPetCheer 0.78s cubic-bezier(0.25, 0.9, 0.35, 1.15) forwards; }
+.fzp-pet-combo { animation: fzpPetDance 0.85s cubic-bezier(0.25, 0.9, 0.35, 1.15) forwards; }
+.fzp-pet-wrong { animation: fzpPetOops 0.62s ease-in-out forwards; }
+.fzp-pet-vfx { animation: fzpPetPop 0.78s ease-out forwards; pointer-events: none; }
+.fzp-pet-bubble { animation: fzpPetBubble 0.95s ease-out forwards; pointer-events: none; }
+
+/* ---------- 搭档等级成长与大阶段进化（Lv.5 羽翼 / Lv.10 星辰光轮） ---------- */
+@keyframes fzpEvoSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes fzpEvoWing {
+  0%, 100% { transform: scaleX(1) translateY(0); }
+  50% { transform: scaleX(1.05) translateY(-1.5%); }
+}
+@keyframes fzpEvoSparkle {
+  0%, 100% { opacity: 0.45; transform: translateY(0) scale(0.85); }
+  50% { opacity: 1; transform: translateY(-5px) scale(1.15); }
+}
+.fzp-evo-halo { animation: fzpEvoSpin 18s linear infinite; pointer-events: none; }
+.fzp-evo-wing { animation: fzpEvoWing 2.6s ease-in-out infinite; transform-origin: center center; pointer-events: none; }
+.fzp-evo-sparkle { animation: fzpEvoSparkle 2.4s ease-in-out infinite; pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .fq-rise, .fq-float, .fq-startglow { animation: none; }
@@ -278,4 +356,6 @@ h1, h2, h3, h4, p { margin: 0; }
   .fzp-flip-icon { animation: none !important; }
   /* 捕获角标 / 开箱盒（含未揭晓时的浮动）：静态显示，不闪动 */
   .fzp-dex-toast, .fzp-dex-reveal { animation: none !important; }
+  .fzp-pet-rig, .fzp-pet-vfx, .fzp-pet-bubble { animation: none !important; }
+  .fzp-evo-halo, .fzp-evo-wing, .fzp-evo-sparkle { animation: none !important; }
 }

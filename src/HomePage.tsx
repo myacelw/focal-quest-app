@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react'
 import { getHomeStats, type HomeStats } from './data/checkin'
 import { toDateStr } from './data/date-utils'
-import { SKINS, isSkinUnlocked, getSkinId, setSkinId, RANDOM_SKIN_ID } from './skins/registry'
+import { SKINS, isSkinUnlocked, skinUnlockCost, getSkinId, setSkinId, RANDOM_SKIN_ID } from './skins/registry'
 import { useCountUp } from './useCountUp'
 import { asset } from './data/asset'
+import { readPxPerMm } from './calibration/px-per-mm'
 import { getDexProgress, type DexProgress } from './dex/dex-service'
 import { getSetProgress, type SetProgress } from './cards/cards-service'
 import { getAvailablePoints, getRepairStatus, doRepair, type RepairStatus } from './rewards/rewards-service'
 import { useT } from './i18n'
 import { ChallengeCard } from './challenge/ChallengeCard'
+import { BossCard } from './boss/BossCard'
+import { getActiveCompanion, type ActiveCompanionState } from './companion/companion-service'
+import { CompanionAvatar } from './companion/CompanionAvatar'
+import { QuestBoardCard } from './quests/QuestBoardCard'
 
 /** 卡册入口卡的两个合计数（跨全部卡套） */
 const cardOwned = (p: SetProgress[]): number => p.reduce((s, x) => s + x.owned, 0)
@@ -16,16 +21,17 @@ const cardTotal = (p: SetProgress[]): number => p.reduce((s, x) => s + x.total, 
 import { challengeUnlocked } from './challenge/challenge-unlock'
 import { readDurationSec } from './training/goal'
 
-export function HomePage({ onStart, onOpenDex, onOpenRewards, onOpenCards, onOpenChallenge }: { onStart: () => void; onOpenDex: () => void; onOpenRewards: () => void; onOpenCards: () => void; onOpenChallenge: () => void }) {
+export function HomePage({ onStart, onOpenCalib, onOpenDex, onOpenRewards, onOpenCards, onOpenChallenge, onOpenBoss, onOpenCompanion }: { onStart: () => void; onOpenCalib?: () => void; onOpenDex: () => void; onOpenRewards: () => void; onOpenCards: () => void; onOpenChallenge: () => void; onOpenBoss: () => void; onOpenCompanion: () => void }) {
   const t = useT()
   const [stats, setStats] = useState<HomeStats | null>(null)
   const [dex, setDex] = useState<DexProgress | null>(null)
   const [cardProg, setCardProg] = useState<SetProgress[] | null>(null)
   const [available, setAvailable] = useState<number | null>(null)
   const [repair, setRepair] = useState<RepairStatus | null>(null)
+  const [companion, setCompanion] = useState<ActiveCompanionState | null>(null)
   const [skinSel, setSkinSel] = useState(() => getSkinId())
 
-  useEffect(() => {
+  function refreshHome() {
     const today = toDateStr(new Date())
     // 传时长：首页要显示准确的当天门槛（"练了 12/30"）
     getHomeStats(today, readDurationSec()).then(setStats)
@@ -33,11 +39,19 @@ export function HomePage({ onStart, onOpenDex, onOpenRewards, onOpenCards, onOpe
     void getSetProgress().then(setCardProg)
     void getAvailablePoints().then(setAvailable)
     void getRepairStatus(today).then(setRepair)
+    void getActiveCompanion(today).then(setCompanion)
+  }
+
+  useEffect(() => {
+    refreshHome()
   }, [])
 
   const tp = stats?.totalPoints ?? 0
-  const streakN = useCountUp(stats?.streak ?? 0)
-  const pointsN = useCountUp(tp)
+  const streakN = useCountUp(stats?.streak ?? 0, 750, 'home.streak')
+  const pointsN = useCountUp(tp, 750, 'home.totalPoints')
+  const calibrated = readPxPerMm() !== null
+  const lockedSkins = SKINS.filter((s) => !isSkinUnlocked(s.id, tp))
+  const nextSkinNeed = lockedSkins.length > 0 ? Math.min(...lockedSkins.map((s) => skinUnlockCost(s.id))) - tp : 0
 
   return (
     <div className="fq-home">
@@ -127,7 +141,22 @@ export function HomePage({ onStart, onOpenDex, onOpenRewards, onOpenCards, onOpe
           </button>
         </div>
 
-        <p style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6, margin: '-4px 0 0' }}>{t('home.calibHint')}</p>
+        {nextSkinNeed > 0 && (
+          <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: -6 }}>
+            {t('home.skinNextHint', { n: nextSkinNeed })}
+          </div>
+        )}
+
+        {!calibrated && (
+          <button
+            type="button"
+            className="fq-btn"
+            onClick={onOpenCalib}
+            style={{ fontSize: 12, padding: '8px 12px', color: 'var(--violet)', borderColor: '#d8ccf3', background: '#faf8ff' }}
+          >
+            {t('home.calibHint')}
+          </button>
+        )}
 
         {/* 补签横幅：仅恰好漏 1 天时出现 */}
         {repair?.ok && (
@@ -169,6 +198,53 @@ export function HomePage({ onStart, onOpenDex, onOpenRewards, onOpenCards, onOpe
 
         {/* 限时挑战入口：只在当天已完成训练时出现（spec §7），未解锁则整卡不渲染 */}
         {challengeUnlocked(stats) && <ChallengeCard onOpen={onOpenChallenge} />}
+
+        {/* 每周 Boss 讨伐战 */}
+        <BossCard onOpen={onOpenBoss} />
+
+        {/* 每日轻任务板 + 周宝箱 */}
+        <QuestBoardCard onRewardChanged={refreshHome} />
+
+        {/* 当前训练搭档问候卡 */}
+        {companion && (
+          <button
+            onClick={onOpenCompanion}
+            className="fq-card fq-rise"
+            style={{
+              width: '100%',
+              textAlign: 'left',
+              cursor: 'pointer',
+              padding: '12px 14px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              border: '1.5px solid #ffd1e1',
+              background: 'linear-gradient(155deg, #fff2f6, #fff)',
+            }}
+          >
+            <div style={{ flexShrink: 0 }}>
+              <CompanionAvatar
+                pet={companion.pet}
+                hatId={companion.equip.hat}
+                faceId={companion.equip.face}
+                bodyId={companion.equip.body}
+                auraId={companion.equip.aura}
+                level={companion.progress.level}
+                size={60}
+              />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink)' }}>
+                {t(companion.pet.nameKey)}
+                {companion.progress.crowned ? ' 👑' : ` · Lv.${companion.progress.level}`}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                {stats?.checkedInToday ? t('comp.greetDone') : t('comp.greetReady')}
+              </div>
+            </div>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--coral)' }}>→</span>
+          </button>
+        )}
 
         {/* 入口：图鉴 | 奖励（两列，省纵向空间） */}
         <div className="fq-rise" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, animationDelay: '0.16s' }}>
@@ -216,6 +292,20 @@ export function HomePage({ onStart, onOpenDex, onOpenRewards, onOpenCards, onOpe
             <div className="fq-bar" style={{ marginTop: 8 }}>
               <i style={{ width: `${cardProg ? Math.round((cardOwned(cardProg) / cardTotal(cardProg)) * 100) : 0}%` }} />
             </div>
+          </button>
+
+          {/* 伙伴小屋：补齐 2×2 对称宫格第 4 格，仍不进常驻导航 */}
+          <button
+            onClick={onOpenCompanion}
+            className="fq-card"
+            style={{ flex: '1 1 150px', textAlign: 'left', cursor: 'pointer', border: '1.5px solid var(--mint)', background: 'linear-gradient(160deg, #e8fbf9, #fff)', padding: 14 }}
+          >
+            <div style={{ fontSize: 20 }}>🐾</div>
+            <div style={{ fontSize: 14, fontWeight: 800, marginTop: 4 }}>{t('comp.homeCard')}</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2, lineHeight: 1.4 }}>
+              {companion ? `Lv.${companion.progress.level}` : t('comp.homeCardHint')}
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--mint)', fontWeight: 800, marginTop: 8 }}>→</div>
           </button>
         </div>
 

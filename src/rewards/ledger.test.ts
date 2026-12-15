@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  REPAIR_COST, REPAIR_MONTHLY_MAX, availablePoints, monthRepairCount, canRepair, findRepairTarget, overspend,
+  REPAIR_COST, REPAIR_MONTHLY_MAX, availablePoints, monthRepairCount, canRepair, findRepairTarget, overspend, sumQuestBonusPoints,
 } from './ledger'
 import type { RedemptionRow, CheckinRow } from '../data/db'
 
@@ -29,6 +29,12 @@ describe('availablePoints', () => {
   })
   it('不为负', () => {
     expect(availablePoints(50, [red({ cost: 100, status: 'fulfilled' })])).toBe(0)
+  })
+  it('包含周宝箱等额外奖励分，且同步计入超支核对', () => {
+    expect(availablePoints(500, [red({ cost: 700 })], 500)).toBe(300)
+    expect(overspend(500, [red({ cost: 700 })], 500)).toBe(0)
+    expect(overspend(500, [red({ cost: 1100 })], 500)).toBe(100)
+    expect(sumQuestBonusPoints([{ bonusPoints: 0 }, { bonusPoints: 500 }, { bonusPoints: 500 }])).toBe(1000)
   })
 })
 

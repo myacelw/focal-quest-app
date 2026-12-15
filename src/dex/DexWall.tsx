@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { monstersOfWorld, TOTAL_MONSTERS, WORLDS, isShinyId, baseIdOf, MONSTER_DEFS, type MonsterDef, type Rarity } from './monster-defs'
 import { MonsterImage } from './MonsterImage'
 import { getOwnedMonsters } from './dex-service'
+import { listCrownedBaseIds } from '../companion/companion-service'
 import { toDateStr } from '../data/date-utils'
 import { useT } from '../i18n'
 
@@ -23,17 +25,19 @@ export function DexWall() {
   const [capturedMap, setCapturedMap] = useState<Record<string, number> | null>(null)
   const [zoom, setZoom] = useState<MonsterDef | null>(null)
   const [shinySet, setShinySet] = useState<Set<string>>(new Set())
+  const [crownedSet, setCrownedSet] = useState<Set<string>>(new Set())
   // 放大态里当前看的是哪一面；每次打开都从普通面开始
   const [zoomShiny, setZoomShiny] = useState(false)
 
   useEffect(() => {
-    void getOwnedMonsters().then((rows) => {
+    void Promise.all([getOwnedMonsters(), listCrownedBaseIds()]).then(([rows, crowned]) => {
       const m: Record<string, number> = {}
       for (const r of rows) m[r.id] = r.capturedAt
       setCapturedMap(m)
       const shiny = new Set<string>()
       for (const r of rows) if (isShinyId(r.id)) shiny.add(baseIdOf(r.id))
       setShinySet(shiny)
+      setCrownedSet(crowned)
     })
   }, [])
 
@@ -75,6 +79,9 @@ export function DexWall() {
           <span style={{ color: 'var(--violet)' }}>{pct}%</span>
         </div>
         <div className="fq-bar"><i style={{ width: `${pct}%` }} /></div>
+        <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8, lineHeight: 1.5 }}>
+          {t('dex.ruleHint')}
+        </div>
         {isComplete ? (
           <div style={{ marginTop: 10, fontSize: 14, fontWeight: 800, color: 'var(--lemon)', textAlign: 'center' }}>
             {t('dex.complete')}
@@ -109,6 +116,7 @@ export function DexWall() {
                     owned={owned}
                     capturedAt={capturedAt}
                     shinyOwned={shinySet.has(def.id)}
+                    crowned={crownedSet.has(def.id)}
                     onClick={() => { if (owned) { setZoomShiny(false); setZoom(def) } }}
                   />
                 )
@@ -118,8 +126,8 @@ export function DexWall() {
         )
       })}
 
-      {/* 放大卡片 modal */}
-      {zoom && (
+      {/* 放大卡片 modal：挂到 body 避免被外层 .fq-rise 包含块截获 */}
+      {zoom && createPortal(
         <div
           onClick={() => setZoom(null)}
           style={{
@@ -171,7 +179,8 @@ export function DexWall() {
               ✓
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )
@@ -179,12 +188,13 @@ export function DexWall() {
 
 /** 图鉴格子：已捕获显示彩色图+名字+稀有度边框+捕获日期；未捕获显示统一的"神秘格"（？）+？？？ */
 function MonsterCard({
-  def, owned, capturedAt, shinyOwned, onClick,
+  def, owned, capturedAt, shinyOwned, crowned, onClick,
 }: {
   def: MonsterDef
   owned: boolean
   capturedAt: number | undefined
   shinyOwned: boolean
+  crowned: boolean
   onClick: () => void
 }) {
   const t = useT()
@@ -205,6 +215,14 @@ function MonsterCard({
       }}
       title={owned ? t(def.nameKey) : t('dex.locked')}
     >
+      {owned && crowned && (
+        <span
+          title={t('comp.crownedTag')}
+          style={{ position: 'absolute', top: 4, left: 6, fontSize: 13 }}
+        >
+          👑
+        </span>
+      )}
       {/* 闪光可能先于本体被抽中（两个桶各自独立掷骰，见 capture.ts 的 pickCapture）：
           此时格子仍是未捕获的「？？？」神秘格，不能挂 ✨——挂了会出现一个孩子点不开、
           连名字都看不到的发光神秘格。奖励已经在捕获当下的结算页揭示卡（金边+金色微光+✨+

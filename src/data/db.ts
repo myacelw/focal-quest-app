@@ -64,11 +64,10 @@ export interface RewardRow extends SyncableRow {
 export interface RedemptionRow extends SyncableRow {
   id?: number           // ++id 自增
   /**
-   * 'pack'（开卡包）**恒为 status:'fulfilled'，永不进 pending、永不可撤销**——
-   * 撤销会退分而不收回卡，等于白得一张。撤销按钮只对 pending 渲染，天然安全，
-   * 但这条不变量由 cards-service.test.ts 锚死，不靠巧合。
+   * 'pack'（开卡包）/ 'snack' / 'shop' 恒为 status:'fulfilled'，永不进 pending、永不可撤销。
+   * 'wish'（愿望扭蛋）进 pending 待家长兑现，但孩子端不渲染撤销按钮（防反悔重抽）。
    */
-  kind: 'reward' | 'repair' | 'pack'
+  kind: 'reward' | 'repair' | 'pack' | 'wish' | 'snack' | 'shop'
   title: string         // 名称快照
   cost: number
   createdAt: number
@@ -96,6 +95,53 @@ export interface CardRow extends SyncableRow {
   id: string
   /** 首次获得时刻。合并**取最早**（语义同 monster.capturedAt），不走 LWW */
   obtainedAt: number
+}
+
+/** 周 Boss 讨伐记录（v8 新增） */
+export interface BossWeekRow extends SyncableRow {
+  /** 主键 = ISO 周键，如 '2026-W52'，不含冒号 */
+  weekKey: string
+  bossMonsterId: string
+  hpTarget: number
+  defeatedAt?: number
+  createdAt: number
+}
+
+/** 训练搭档养成进度（v8 新增） */
+export interface CompanionRow extends SyncableRow {
+  /** 主键 = 搭档宠物 id（pet-*，见 companion-defs 的 COMPANION_PETS），不含冒号 */
+  monsterId: string
+  xp: number
+  crownedAt?: number
+  updatedAt: number
+}
+
+/** 搭档装扮与小屋已购/获赠物品（v8 新增） */
+export interface CompanionItemRow extends SyncableRow {
+  /** 主键 = 物品 id，如 'hat-santa'，不含冒号 */
+  id: string
+  obtainedAt: number
+}
+
+/** 每日轻任务 & 周宝箱领取记录（v8 新增） */
+export interface QuestClaimRow extends SyncableRow {
+  /** 主键，如 'd-2026-12-25-0' / 'w-2026-W52'，不含冒号 */
+  id: string
+  kind: 'daily' | 'chest'
+  periodKey: string
+  stars: number
+  bonusPoints: number
+  bonusXp: number
+  claimedAt: number
+}
+
+/** 家长配置的愿望扭蛋池（v8 新增） */
+export interface WishRow extends SyncableRow {
+  id?: number
+  title: string
+  tier: 'common' | 'rare'
+  active: boolean
+  createdAt: number
 }
 
 /**
@@ -131,6 +177,11 @@ export class FocalQuestDB extends Dexie {
   redemptions!: Table<RedemptionRow, number>
   exams!: Table<ExamRow, number>
   cards!: Table<CardRow, string>
+  bossWeeks!: Table<BossWeekRow, string>
+  companions!: Table<CompanionRow, string>
+  companionItems!: Table<CompanionItemRow, string>
+  questClaims!: Table<QuestClaimRow, string>
+  wishes!: Table<WishRow, number>
   outbox!: Table<OutboxRow, number>
   syncMeta!: Table<SyncMetaRow, string>
 
@@ -222,6 +273,25 @@ export class FocalQuestDB extends Dexie {
       redemptions: '++id, kind, status, uuid',
       exams: '++id, date, uuid',
       cards: 'id, uuid',
+      outbox: '++id, uuid, kind',
+      syncMeta: 'key',
+    })
+
+    // v8：第二季新玩法 5 张空表，同样不写 .upgrade()。
+    this.version(8).stores({
+      sessions: '++id, date, uuid',
+      checkins: 'date, uuid',
+      badges: 'id, uuid',
+      monsters: 'id, uuid',
+      rewards: '++id, uuid',
+      redemptions: '++id, kind, status, uuid',
+      exams: '++id, date, uuid',
+      cards: 'id, uuid',
+      bossWeeks: 'weekKey, uuid',
+      companions: 'monsterId, uuid',
+      companionItems: 'id, uuid',
+      questClaims: 'id, uuid',
+      wishes: '++id, uuid',
       outbox: '++id, uuid, kind',
       syncMeta: 'key',
     })

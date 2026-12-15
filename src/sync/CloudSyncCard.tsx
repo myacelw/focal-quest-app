@@ -3,7 +3,7 @@ import { useT, Rich } from '../i18n'
 import { getAccount, clearAccount, registerAccount, loginAccount, getMeta, META, type Account } from './account'
 import { validateCredentials } from './credentials'
 import { fetchInviteState, rotateInviteCode } from './invite-api'
-import { syncNow } from './engine'
+import { syncNow, getLastSyncSummary, type SyncSummary } from './engine'
 import { db } from '../data/db'
 import { toDateStr } from '../data/date-utils'
 
@@ -42,6 +42,7 @@ export function CloudSyncCard({ onOpenPrivacy, onAccountChange }: {
   const [copied, setCopied] = useState(false)
   const [inviteUsage, setInviteUsage] = useState<{ used: number; quota: number } | null>(null)
   const [rotating, setRotating] = useState(false)
+  const [syncSummary, setSyncSummary] = useState<SyncSummary | null>(null)
 
   /**
    * 拉一次服务端的权威邀请码状态。
@@ -96,15 +97,18 @@ export function CloudSyncCard({ onOpenPrivacy, onAccountChange }: {
       return
     }
     setPassword('') // 立刻从内存里丢掉密码
-    setStatus('idle')
     await refresh()
-    // 登录成功后立刻跑一轮：把存量推上去、把该账号的历史拉下来
-    void syncNow().then(() => refresh())
+    // 登录/注册后直接等一轮完整同步并反馈拉取/推送条数，同时通过 onAccountChange 刷新设置页积分与解锁状态
+    const syncRes = await syncNow()
+    setSyncSummary(getLastSyncSummary())
+    setStatus(syncRes === 'ok' ? 'ok' : syncRes === 'failed' || syncRes === 'unauthorized' ? 'failed' : 'idle')
+    await refresh()
   }
 
   async function onSyncNow(): Promise<void> {
     setStatus('working')
     const r = await syncNow()
+    setSyncSummary(getLastSyncSummary())
     setStatus(r === 'ok' ? 'ok' : 'failed')
     await refresh()
   }
@@ -175,7 +179,13 @@ export function CloudSyncCard({ onOpenPrivacy, onAccountChange }: {
           // 完全不知道云端少了东西。
           <p style={{ fontSize: 13, color: '#e8590c', marginTop: 8 }}>{t('sync.err.rejected')}</p>
         )}
-        {status === 'ok' && <p style={{ fontSize: 13, color: '#1d9e75', marginTop: 8 }}>{t('sync.syncOk')}</p>}
+        {status === 'ok' && (
+          <p style={{ fontSize: 13, color: '#1d9e75', marginTop: 8 }}>
+            {syncSummary
+              ? t('sync.syncOkDetail', { pushed: syncSummary.pushed, pulled: syncSummary.pulled })
+              : t('sync.syncOk')}
+          </p>
+        )}
         {status === 'failed' && <p style={{ fontSize: 13, color: '#e8590c', marginTop: 8 }}>{t('sync.syncFailed')}</p>}
         {/* 已登录分支原本不渲染 errorKey，而它是换码失败的唯一出口 */}
         {errorKey !== null && <p style={{ fontSize: 13, color: '#e8590c', marginTop: 8 }}>{t(errorKey)}</p>}
