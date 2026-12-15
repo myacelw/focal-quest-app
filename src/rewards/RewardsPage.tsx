@@ -6,6 +6,17 @@ import { listWishes, spinWishGacha } from './wish-service'
 import { readWishCost } from './wish-gacha'
 import { playSfx } from '../training/sfx'
 import { useT } from '../i18n'
+import { getCompanionItem } from '../companion/companion-defs'
+
+/** 兑换记录里的 title 对系统类消费存的是 slug（pack/repair/snack/物品 id），展示时才本地化 */
+function redemptionTitle(h: RedemptionRow, t: (k: string, p?: Record<string, string | number>) => string): string {
+  if (h.kind === 'shop') {
+    const item = getCompanionItem(h.title)
+    return item ? t(item.nameKey) : h.title
+  }
+  if (h.kind === 'pack' || h.kind === 'repair' || h.kind === 'snack') return t(`reward.kind.${h.kind}`)
+  return h.title
+}
 
 export function RewardsPage({ onBack, onOpenSettings }: { onBack?: () => void; onOpenSettings?: () => void }) {
   const t = useT()
@@ -26,7 +37,7 @@ export function RewardsPage({ onBack, onOpenSettings }: { onBack?: () => void; o
     ])
     setRewards(rws)
     setAvailable(av)
-    setHistory(hist.filter((r) => r.kind === 'reward' || r.kind === 'wish'))
+    setHistory(hist)
     setWishes(ws)
   }
   useEffect(() => { void refresh() }, [])
@@ -190,7 +201,7 @@ export function RewardsPage({ onBack, onOpenSettings }: { onBack?: () => void; o
       ) : (
         history.map((h) => (
           <div key={h.id} className="fq-card" style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, gap: 8 }}>
-            <span>{h.title}</span>
+            <span>{redemptionTitle(h, t)}</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               <span style={{ color: 'var(--muted)' }}>{t('reward.cost', { n: h.cost })} · {t(`reward.status.${h.status}`)}</span>
               {/* 愿望扭蛋孩子端绝不显示撤销按钮，防止抽到普通愿望后反悔重刷 */}

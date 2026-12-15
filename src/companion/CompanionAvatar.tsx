@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { asset } from '../data/asset'
 import { getCompanionItem, type CompanionPetDef } from './companion-defs'
 import { levelVisuals, type LevelVisuals } from './companion-math'
@@ -160,15 +160,24 @@ export function CompanionAvatar({
   compact?: boolean
 }) {
   const [hop, setHop] = useState(false)
+  const hopTimer = useRef<number | null>(null)
   const halo = auraHalo(auraId)
   const vis = levelVisuals(level)
   const ringCss = groundRingStyle(vis.groundRing)
   const showParticles = size >= 58 ? (compact || size < 72 ? Math.min(2, vis.particleCount) : vis.particleCount) : 0
 
+  useEffect(() => () => {
+    if (hopTimer.current !== null) window.clearTimeout(hopTimer.current)
+  }, [])
+
   function triggerHop() {
     if (!interactive) return
+    if (hopTimer.current !== null) window.clearTimeout(hopTimer.current)
     setHop(true)
-    setTimeout(() => setHop(false), 320)
+    hopTimer.current = window.setTimeout(() => {
+      hopTimer.current = null
+      setHop(false)
+    }, 320)
   }
 
   return (

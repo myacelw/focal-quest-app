@@ -109,7 +109,7 @@ export interface BossWeekRow extends SyncableRow {
 
 /** 训练搭档养成进度（v8 新增） */
 export interface CompanionRow extends SyncableRow {
-  /** 主键 = MonsterRow.id，如 'space-ufo' 或 'space-ufo~shiny'，不含冒号 */
+  /** 主键 = 搭档宠物 id（pet-*，见 companion-defs 的 COMPANION_PETS），不含冒号 */
   monsterId: string
   xp: number
   crownedAt?: number

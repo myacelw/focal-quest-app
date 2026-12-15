@@ -452,6 +452,8 @@ export function TrainingPage({ onHome }: { onHome: () => void }) {
           const extra = await syncBadges(Date.now())
           if (extra.length > 0) setNewBadges((prev) => [...prev, ...extra])
         }
+        // 本轮刚喂了 XP：同步刷新当前搭档快照，避免同屏等级/进化阶段落后一轮
+        setActiveComp(await getActiveCompanion(roundDateRef.current))
       }
     }
     const prevPoints = result.outcome === 'already' ? result.totalPoints : result.totalPoints - result.dailyPoints

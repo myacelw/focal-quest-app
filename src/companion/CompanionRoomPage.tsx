@@ -37,6 +37,7 @@ export function CompanionRoomPage({ onBack, onStartTrain }: { onBack: () => void
   const [tab, setTab] = useState<'pick' | 'shop' | 'crown'>('pick')
   const [msg, setMsg] = useState<string | null>(null)
   const [previewLevel, setPreviewLevel] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
 
   async function refresh() {
     const today = toDateStr(new Date())
@@ -65,22 +66,36 @@ export function CompanionRoomPage({ onBack, onStartTrain }: { onBack: () => void
   })
 
   async function onFeed() {
-    if (!state || state.fedToday || available < SNACK_COST) return
-    const res = await feedDailySnack(state.monsterId, toDateStr(new Date()))
-    if (res.ok) {
-      playSfx(res.xp.justCrowned ? 'shiny' : res.xp.justLeveledUp ? 'badge' : 'egg')
-      if (res.xp.justCrowned) void syncBadges(Date.now())
-      setMsg(res.xp.justCrowned ? t('comp.crownedToast') : t('comp.fedToast', { xp: XP_ON_SNACK }))
-      await refresh()
+    if (busy || !state || state.fedToday || available < SNACK_COST) return
+    setBusy(true)
+    try {
+      const res = await feedDailySnack(state.monsterId, toDateStr(new Date()))
+      if (res.ok) {
+        playSfx(res.xp.justCrowned ? 'shiny' : res.xp.justLeveledUp ? 'badge' : 'egg')
+        if (res.xp.justCrowned) void syncBadges(Date.now())
+        setMsg(res.xp.justCrowned ? t('comp.crownedToast') : t('comp.fedToast', { xp: XP_ON_SNACK }))
+        await refresh()
+      }
+    } finally {
+      setBusy(false)
     }
   }
 
   async function onBuy(itemId: string) {
-    const res = await buyCompanionItem(itemId)
-    if (res.ok) {
-      playSfx('badge')
-      equipItem(itemId)
-      await refresh()
+    if (busy) return
+    setBusy(true)
+    try {
+      const res = await buyCompanionItem(itemId)
+      if (res.ok) {
+        playSfx('badge')
+        setMsg(null)
+        equipItem(itemId)
+        await refresh()
+      } else {
+        setMsg(res.reason === 'no-points' ? t('reward.notEnough') : t('comp.alreadyOwned'))
+      }
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -197,9 +212,9 @@ export function CompanionRoomPage({ onBack, onStartTrain }: { onBack: () => void
 
         <button
           className="fq-cta coral"
-          disabled={state.fedToday || available < SNACK_COST}
+          disabled={busy || state.fedToday || available < SNACK_COST}
           onClick={() => void onFeed()}
-          style={{ width: '100%', marginTop: 14, opacity: state.fedToday || available < SNACK_COST ? 0.6 : 1 }}
+          style={{ width: '100%', marginTop: 14, opacity: busy || state.fedToday || available < SNACK_COST ? 0.6 : 1 }}
         >
           {state.fedToday
             ? t('comp.fedTodayBtn')
@@ -321,8 +336,8 @@ export function CompanionRoomPage({ onBack, onStartTrain }: { onBack: () => void
                       ) : (
                         <button
                           className="fq-btn"
-                          disabled={!canBuy}
-                          style={{ padding: '5px 12px', fontSize: 12, opacity: canBuy ? 1 : 0.5 }}
+                          disabled={!canBuy || busy}
+                          style={{ padding: '5px 12px', fontSize: 12, opacity: canBuy && !busy ? 1 : 0.5 }}
                           onClick={() => void onBuy(it.id)}
                         >
                           {canBuy ? t('comp.buy') : t('reward.notEnough')}

@@ -125,6 +125,9 @@ export function QuestBoardCard({ onRewardChanged }: { onRewardChanged?: () => vo
               : t('quest.chestHint', { need: Math.max(0, WEEKLY_CHEST_STARS - board.weekStars), pts: CHEST_BONUS_POINTS })}
           </div>
         )}
+        <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 6, lineHeight: 1.35 }}>
+          {t('quest.chestNote')}
+        </div>
       </div>
 
       {toast && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--violet)', marginTop: 6 }}>{toast}</div>}
