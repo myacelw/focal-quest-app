@@ -288,7 +288,7 @@ describe('云同步与隐私政策文案', () => {
       'comp.item.room_candy', 'comp.item.room_starlight', 'comp.item.room_treehouse',
       'comp.item.room_coral', 'comp.item.room_christmas',
       'comp.pet.bunny', 'comp.pet.parrot', 'comp.pet.kitty', 'comp.pet.puppy', 'comp.pet.fox',
-      'comp.pet.panda', 'comp.pet.bear', 'comp.pet.hamster', 'comp.pet.lamb',
+      'comp.pet.capybara', 'comp.pet.bear', 'comp.pet.hamster', 'comp.pet.lamb',
     ]
     for (const k of keys) {
       expect(hasKey('zh', k), `zh 缺 ${k}`).toBe(true)

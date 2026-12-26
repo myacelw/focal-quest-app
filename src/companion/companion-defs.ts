@@ -24,7 +24,7 @@ export const COMPANION_PETS: readonly CompanionPetDef[] = [
   { id: 'pet-kitty', nameKey: 'comp.pet.kitty', image: '/companion/pets/pet-kitty.webp', headScale: 0.96, crownOffsetPct: 1.0, glassesTopPct: 40.5, chestTopPct: 67.0 },
   { id: 'pet-puppy', nameKey: 'comp.pet.puppy', image: '/companion/pets/pet-puppy.webp', headScale: 0.90, crownOffsetPct: 1.0, glassesTopPct: 38.5, chestTopPct: 71.0 },
   { id: 'pet-fox', nameKey: 'comp.pet.fox', image: '/companion/pets/pet-fox.webp', headScale: 0.98, crownOffsetPct: 1.0, glassesTopPct: 41.5, chestTopPct: 67.0 },
-  { id: 'pet-panda', nameKey: 'comp.pet.panda', image: '/companion/pets/pet-panda.webp', headScale: 1.04, crownOffsetPct: 0.5, glassesTopPct: 39.5, chestTopPct: 67.5 },
+  { id: 'pet-capybara', nameKey: 'comp.pet.capybara', image: '/companion/pets/pet-capybara.webp', headScale: 0.96, crownOffsetPct: 1.0, glassesTopPct: 38.5, chestTopPct: 68.0 },
   { id: 'pet-bear', nameKey: 'comp.pet.bear', image: '/companion/pets/pet-bear.webp', headScale: 0.94, crownOffsetPct: 1.0, glassesTopPct: 39.0, chestTopPct: 68.0 },
   { id: 'pet-hamster', nameKey: 'comp.pet.hamster', image: '/companion/pets/pet-hamster.webp', headScale: 0.96, crownOffsetPct: 1.0, glassesTopPct: 38.0, chestTopPct: 68.0 },
   { id: 'pet-lamb', nameKey: 'comp.pet.lamb', image: '/companion/pets/pet-lamb.webp', headScale: 1.00, crownOffsetPct: 2.0, glassesTopPct: 45.0, chestTopPct: 73.0 },
